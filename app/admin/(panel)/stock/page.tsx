@@ -10,7 +10,7 @@ import { requireUser } from "@/lib/server/auth";
 import { LOW_STOCK } from "@/lib/server/badges";
 import { collections } from "@/lib/server/db";
 import type { ProductDoc } from "@/lib/server/docs";
-import { categoryOptions, paging, param } from "@/lib/server/lists";
+import { categoryOptions, countTabs, param, readPage } from "@/lib/server/lists";
 import { contains } from "@/lib/server/search";
 
 export const metadata: Metadata = { title: "Stock" };
@@ -31,26 +31,31 @@ export default async function StockPage({ searchParams }: PageProps<"/admin/stoc
   const { products } = await collections();
   const q = param(params.q);
   const category = param(params.category);
-  const categories = await categoryOptions();
   const base: Filter<ProductDoc> = { ...(q && { $or: [{ name: contains(q) }, { skus: contains(q) }] }), ...(category && { category }) };
   const view = VIEWS.find((v) => v.key === param(params.view)) ?? VIEWS[0];
-  const [counts, totals] = await Promise.all([
-    Promise.all(VIEWS.map((v) => products.countDocuments({ $and: [base, v.filter] }))),
+  const counting = countTabs(products, base, VIEWS);
+  const [categories, counts, [low], { rows: docs, total, page, pages }, totals] = await Promise.all([
+    categoryOptions(),
+    counting,
+    countTabs(products, {}, [{ filter: LOW_STOCK }]),
+    readPage(
+      params.page,
+      SIZE,
+      counting.then((n) => n[VIEWS.indexOf(view)]),
+      (skip) =>
+        products
+          .find({ $and: [base, view.filter] })
+          .sort({ sort: 1, _id: 1 })
+          .skip(skip)
+          .limit(SIZE)
+          .toArray(),
+    ),
     products
       .aggregate<{ pieces: number; value: number; out: number }>([
         { $group: { _id: null, pieces: { $sum: "$stock" }, value: { $sum: { $multiply: ["$stock", { $ifNull: ["$price", 0] }] } }, out: { $sum: { $cond: [{ $eq: ["$stock", 0] }, 1, 0] } } } },
       ])
       .next(),
   ]);
-  const total = counts[VIEWS.indexOf(view)];
-  const { page, pages, skip } = paging(params.page, total, SIZE);
-  const docs = await products
-    .find({ $and: [base, view.filter] })
-    .sort({ sort: 1, _id: 1 })
-    .skip(skip)
-    .limit(SIZE)
-    .toArray();
-  const low = await products.countDocuments(LOW_STOCK);
 
   return (
     <Page>

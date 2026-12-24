@@ -1,5 +1,5 @@
 import { ArrowUpRight } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { Parallax } from "@/components/motion/Parallax";
 import { Reveal } from "@/components/motion/Reveal";
@@ -40,7 +40,7 @@ export function WhySangam({ content }: { content: HomeContent["why"] }) {
         </div>
         <div className="relative min-h-[480px] overflow-hidden max-[767px]:min-h-[380px]">
           <Parallax amount={12}>
-            <Image src={content.image} alt={content.caption} fill sizes="(max-width: 1024px) 100vw, 58vw" className="object-cover" />
+            <Photo src={content.image} alt={content.caption} fill sizes="(max-width: 1024px) 100vw, 58vw" className="object-cover" />
           </Parallax>
           {content.caption ? <span className="absolute bottom-5 left-5 rounded-full bg-white/92 px-3 py-1.5 font-display text-[11px] tracking-[0.12em] uppercase backdrop-blur">{content.caption}</span> : null}
         </div>

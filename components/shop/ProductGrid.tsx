@@ -5,7 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ProductCard } from "@/components/shop/ProductCard";
 import { SwatchDot } from "@/components/ui/Swatches";
-import { EASE, Flip, gsap, MOTION_OK, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { EASE, gsap, MOTION_OK, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { Flip } from "@/lib/gsap-flip";
 import { pieces } from "@/lib/format";
 import { chipClass } from "@/lib/styles";
 import type { ProductSummary, Swatch } from "@/lib/types";
@@ -30,6 +31,9 @@ const sortOptions: { value: Sort; label: string }[] = [
   { value: "name", label: "Name A–Z" },
 ];
 
+/** Cards added at a time while scrolling. Filters and counts always cover every piece. */
+const BATCH = 24;
+
 function matchesQuery(p: ProductSummary, query: string) {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.length) return true;
@@ -51,6 +55,7 @@ export function ProductGrid({
   chips = [],
   toolbar = false,
   limit,
+  eager = 0,
   columns = "grid-cols-2 md:grid-cols-3 xl:grid-cols-4",
   emptyLabel = "No pieces match these filters.",
 }: {
@@ -58,6 +63,8 @@ export function ProductGrid({
   chips?: GridChip[];
   toolbar?: boolean;
   limit?: number;
+  /** How many photos to load straight away. Only for a grid at the top of a page. */
+  eager?: number;
   columns?: string;
   emptyLabel?: string;
 }) {
@@ -71,7 +78,11 @@ export function ProductGrid({
   const chipsRef = useRef<HTMLDivElement>(null);
   const pillRef = useRef<HTMLSpanElement>(null);
   const flipState = useRef<Flip.FlipState | null>(null);
+  const flip = useRef<gsap.core.Timeline | null>(null);
+  const [settled, setSettled] = useState(0);
   const interacted = useRef(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(BATCH);
 
   /** From the address: a new search starts with every other filter off. */
   const searchFor = useCallback((q: string) => {
@@ -131,6 +142,21 @@ export function ProductGrid({
     return new Set(limit ? slugs.slice(0, limit) : slugs);
   }, [ordered, visible, limit]);
 
+  /* The cards on the page now. Ones drawn before stay in place, hidden, so filters can animate them back. */
+  const drawn = useMemo(() => new Set([...shown].slice(0, room)), [shown, room]);
+  const [known, setKnown] = useState(drawn);
+  if ([...drawn].some((slug) => !known.has(slug))) setKnown(new Set([...known, ...drawn]));
+  const hasMore = shown.size > room;
+
+  useEffect(() => {
+    const end = moreRef.current;
+    if (!end || !hasMore) return;
+    /* Not while cards are moving: when Flip finishes, it hides again the cards that were leaving. */
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && !flip.current?.isActive() && setRoom((n) => n + BATCH), { rootMargin: "1400px 0px" });
+    observer.observe(end);
+    return () => observer.disconnect();
+  }, [hasMore, room, settled]);
+
   /** Called from event handlers: capture layout so Flip can animate to the next one. */
   function captureFlip() {
     const grid = gridRef.current;
@@ -143,14 +169,24 @@ export function ProductGrid({
       });
     }
     flipState.current = Flip.getState(grid.querySelectorAll("[data-flip-item]"));
+    /* Changed again before the last move ended: finish that one first, so the two don't mix. */
+    flip.current?.progress(1);
   }
 
   useLayoutEffect(() => {
     const state = flipState.current;
-    if (!state) return;
+    const cards = gridRef.current?.querySelectorAll<HTMLElement>("[data-flip-item]");
+    if (!state) {
+      /* Added by scrolling. A filter may have faded some of these out earlier. */
+      if (interacted.current) gsap.set([...(cards ?? [])].filter((el) => el.style.display !== "none"), { clearProps: "opacity,visibility,transform" });
+      return;
+    }
     flipState.current = null;
+    cards?.forEach((el) => el.setAttribute("data-revealed", ""));
     if (prefersReducedMotion()) return;
-    Flip.from(state, {
+    flip.current = Flip.from(state, {
+      /* All cards, so ones drawn for the first time fade in too. */
+      targets: cards,
       duration: 0.7,
       ease: EASE,
       scale: true,
@@ -158,18 +194,25 @@ export function ProductGrid({
       nested: true,
       onEnter: (els) => gsap.fromTo(els, { autoAlpha: 0, scale: 0.88 }, { autoAlpha: 1, scale: 1, duration: 0.6, ease: EASE }),
       onLeave: (els) => gsap.to(els, { autoAlpha: 0, scale: 0.88, duration: 0.3 }),
-      onComplete: () => ScrollTrigger.refresh(),
+      onComplete: () => {
+        ScrollTrigger.refresh();
+        setSettled((n) => n + 1);
+      },
     });
-  }, [shown, ordered]);
+  }, [drawn, ordered]);
 
-  /* Scroll-batched entrance for the first view. */
+  /* Scroll-batched entrance, for the first cards and then for each batch added. */
   useGSAP(
     () => {
       const grid = gridRef.current;
-      if (!grid) return;
+      const items = gsap.utils.toArray<HTMLElement>(grid?.querySelectorAll("[data-flip-item]:not([data-revealed]):not([data-waiting])") ?? []);
+      if (!grid || !items.length) return;
+      /* The page just got longer, so everything below it has moved. */
+      if (grid.querySelector("[data-revealed], [data-waiting]")) ScrollTrigger.refresh();
+      if (interacted.current) return items.forEach((el) => el.setAttribute("data-revealed", ""));
+      items.forEach((el) => el.setAttribute("data-waiting", ""));
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
-        const items = gsap.utils.toArray<HTMLElement>(grid.querySelectorAll("[data-flip-item]"));
         const triggers = ScrollTrigger.batch(items, {
           start: "top 92%",
           once: true,
@@ -182,11 +225,11 @@ export function ProductGrid({
         return () => triggers.forEach((t) => t.kill());
       });
       mm.add("(prefers-reduced-motion: reduce)", () => {
-        grid.querySelectorAll("[data-flip-item]").forEach((el) => el.setAttribute("data-revealed", ""));
+        items.forEach((el) => el.setAttribute("data-revealed", ""));
       });
       return () => mm.revert();
     },
-    { scope: gridRef },
+    { scope: gridRef, dependencies: [known] },
   );
 
   /* Active chip pill slides to the selected chip. */
@@ -310,12 +353,15 @@ export function ProductGrid({
       ) : null}
 
       <div ref={gridRef} data-grid-reveal className={`grid gap-(--grid-gap) ${columns}`}>
-        {ordered.map((p, i) => (
-          <div key={p.slug} data-flip-id={p.slug} data-flip-item className="min-w-0" style={{ display: shown.has(p.slug) ? undefined : "none" }}>
-            <ProductCard product={p} priority={i < 8} />
-          </div>
-        ))}
+        {ordered
+          .filter((p) => drawn.has(p.slug) || known.has(p.slug))
+          .map((p, i) => (
+            <div key={p.slug} data-flip-id={p.slug} data-flip-item className="min-w-0" style={{ display: drawn.has(p.slug) ? undefined : "none" }}>
+              <ProductCard product={p} priority={i < eager} />
+            </div>
+          ))}
       </div>
+      {hasMore ? <div ref={moreRef} aria-hidden="true" /> : null}
 
       {shown.size === 0 ? (
         <div className="stitch grid min-h-[260px] place-items-center content-center gap-2 rounded-[var(--card-radius)] bg-white text-center">

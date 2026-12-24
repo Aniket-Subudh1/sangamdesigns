@@ -11,7 +11,7 @@ import { requireUser } from "@/lib/server/auth";
 import { LOW_STOCK } from "@/lib/server/badges";
 import { collections } from "@/lib/server/db";
 import type { ProductDoc } from "@/lib/server/docs";
-import { categoryOptions, paging, param } from "@/lib/server/lists";
+import { categoryOptions, countTabs, param, readPage } from "@/lib/server/lists";
 import { contains } from "@/lib/server/search";
 
 export const metadata: Metadata = { title: "Products" };
@@ -51,16 +51,21 @@ export default async function ProductsPage({ searchParams }: PageProps<"/admin/p
   const base: Filter<ProductDoc> = { ...(q && { $or: [{ name: contains(q) }, { skus: contains(q) }] }), ...(inside.length && { category: { $in: inside } }) };
   const view = VIEWS.find((v) => v.key === param(params.view)) ?? VIEWS[0];
   const filter = { $and: [base, view.filter] };
-  const counts = await Promise.all(VIEWS.map((v) => products.countDocuments({ $and: [base, v.filter] })));
-  const total = counts[VIEWS.indexOf(view)];
-  const { page, pages, skip } = paging(params.page, total, SIZE);
   const sort = SORTS[param(params.sort) as keyof typeof SORTS] ?? { sort: 1 };
-  const docs = await products
-    .find(filter)
-    .sort({ ...sort, _id: 1 })
-    .skip(skip)
-    .limit(SIZE)
-    .toArray();
+  const counting = countTabs(products, base, VIEWS);
+  const { rows: docs, total, page, pages } = await readPage(
+    params.page,
+    SIZE,
+    counting.then((n) => n[VIEWS.indexOf(view)]),
+    (skip) =>
+      products
+        .find(filter)
+        .sort({ ...sort, _id: 1 })
+        .skip(skip)
+        .limit(SIZE)
+        .toArray(),
+  );
+  const counts = await counting;
   const names = new Map(categories.map((c) => [c.key, c.label]));
   const rows = docs.map((p): ProductRow => ({
     id: p._id,

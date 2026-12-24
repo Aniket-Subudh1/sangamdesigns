@@ -12,7 +12,7 @@ import { requireUser } from "@/lib/server/auth";
 import type { CustomerStats } from "@/lib/server/customers";
 import { collections } from "@/lib/server/db";
 import type { CustomerDoc } from "@/lib/server/docs";
-import { paging, param } from "@/lib/server/lists";
+import { param, readPage } from "@/lib/server/lists";
 import { contains, phoneMatch } from "@/lib/server/search";
 
 export const metadata: Metadata = { title: "Customers" };
@@ -29,12 +29,11 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
   const q = param(params.q);
   const phone = phoneMatch(q);
   const filter: Filter<CustomerDoc> = q ? { $or: [{ name: contains(q) }, { email: contains(q) }, { "address.city": contains(q) }, ...(phone ? [{ phone }] : [])] } : {};
-  const total = await customers.countDocuments(filter);
-  const { page, pages, skip } = paging(params.page, total, SIZE);
   const sort = SORTS[param(params.sort) as keyof typeof SORTS] ?? { recent: -1 };
   /* Totals are worked out from orders each time, so they can't drift. */
-  const rows = await customers
-    .aggregate<CustomerDoc & CustomerStats>([
+  const readRows = (skip: number) =>
+    customers
+      .aggregate<CustomerDoc & CustomerStats>([
       { $match: filter },
       { $lookup: { from: "orders", localField: "_id", foreignField: "customerId", pipeline: [{ $match: { status: { $nin: VOID_STATUSES } } }, { $project: { total: 1, balance: 1, placedAt: 1 } }], as: "sales" } },
       { $set: { orders: { $size: "$sales" }, spent: { $sum: "$sales.total" }, balance: { $sum: "$sales.balance" }, lastOrderAt: { $max: "$sales.placedAt" }, recent: { $ifNull: [{ $max: "$sales.placedAt" }, "$createdAt"] } } },
@@ -44,6 +43,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
       { $limit: SIZE },
     ])
     .toArray();
+  const { rows, total, page, pages } = await readPage(params.page, SIZE, customers.countDocuments(filter), readRows);
 
   return (
     <Page>

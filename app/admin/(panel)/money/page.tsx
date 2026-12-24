@@ -9,7 +9,8 @@ import { formatDay, formatMonth } from "@/lib/dates";
 import { formatPrice } from "@/lib/format";
 import { requireUser } from "@/lib/server/auth";
 import { periodBefore, PERIODS, readPeriod } from "@/lib/server/periods";
-import { cashSeries, expensesIn, moneyIn, salesReport, salesSeries, salesSummary } from "@/lib/server/reports";
+import { categoryOptions } from "@/lib/server/lists";
+import { cashSeries, expensesIn, moneyIn, salesByDay, salesIn, salesReport, summarise, within } from "@/lib/server/reports";
 
 export const metadata: Metadata = { title: "Money" };
 
@@ -19,16 +20,20 @@ export default async function MoneyPage({ searchParams }: PageProps<"/admin/mone
   const user = await requireUser("money");
   const period = readPeriod(await searchParams);
   const earlier = periodBefore(period);
-  const [report, before, received, receivedBefore, spent, spentBefore, sales, cash] = await Promise.all([
-    salesReport(period),
-    salesSummary(earlier),
+  const [rows, categories, received, receivedBefore, spent, spentBefore, cash] = await Promise.all([
+    /* The earlier period ends the day before this one starts, so both are read together. */
+    salesIn({ from: earlier.from, to: period.to }),
+    categoryOptions(),
     moneyIn(period),
     moneyIn(earlier),
     expensesIn(period),
     expensesIn(earlier),
-    salesSeries(period),
     cashSeries(period),
   ]);
+  const sold = within(rows, period);
+  const report = salesReport(sold, new Map(categories.map((c) => [c.key, c.label])));
+  const before = summarise(within(rows, earlier));
+  const sales = salesByDay(sold, period);
   const name = sales.unit === "day" ? formatDay : formatMonth;
   const labels = sales.points.map((p) => name(p.key));
   const ticks = sales.unit === "day" ? sales.points.map((p) => (labels.length > 31 ? formatDay(p.key) : String(Number(p.key.slice(8))))) : labels;

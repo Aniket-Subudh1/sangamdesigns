@@ -6,7 +6,7 @@ import { Avatar, Card, Empty, Page, PageHead } from "@/components/admin/ui";
 import { formatDateTime } from "@/lib/dates";
 import { requireUser } from "@/lib/server/auth";
 import { collections } from "@/lib/server/db";
-import { paging, param } from "@/lib/server/lists";
+import { param, readPage } from "@/lib/server/lists";
 
 export const metadata: Metadata = { title: "Activity" };
 
@@ -20,9 +20,10 @@ export default async function ActivityPage({ searchParams }: PageProps<"/admin/a
   const { activity, users } = await collections();
   const person = param(params.person);
   const filter = person ? { userId: person } : {};
-  const [total, people] = await Promise.all([activity.countDocuments(filter), users.find().project<{ _id: string; name: string }>({ name: 1 }).toArray()]);
-  const { page, pages, skip } = paging(params.page, total, SIZE);
-  const rows = await activity.find(filter).sort({ at: -1, _id: -1 }).skip(skip).limit(SIZE).toArray();
+  const [{ rows, total, page, pages }, people] = await Promise.all([
+    readPage(params.page, SIZE, activity.countDocuments(filter), (skip) => activity.find(filter).sort({ at: -1, _id: -1 }).skip(skip).limit(SIZE).toArray()),
+    users.find().project<{ _id: string; name: string }>({ name: 1 }).toArray(),
+  ]);
   return (
     <Page>
       <PageHead title="Activity" detail="What everyone has changed in the admin" />

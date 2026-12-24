@@ -1,6 +1,7 @@
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import type { Metadata } from "next";
 import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 import { Parallax } from "@/components/motion/Parallax";
@@ -38,7 +39,7 @@ export default async function AboutPage() {
           </div>
           <div className="relative min-h-[420px] overflow-hidden rounded-[var(--card-radius)] bg-canvas">
             <Parallax amount={12} start="top top">
-              <Image src={photo} alt="Waves of the Ocean quilt" fill preload sizes="(max-width: 1023px) 100vw, 50vw" className="object-cover" />
+              <Photo src={photo} alt="Waves of the Ocean quilt" fill preload sizes="(max-width: 1023px) 100vw, 50vw" className="object-cover" />
             </Parallax>
           </div>
         </div>

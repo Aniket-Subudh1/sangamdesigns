@@ -102,6 +102,13 @@
   --font-script: var(--font-script);
   --ease-store: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-toast-in: toast-in 320ms var(--ease-store);
+  --animate-page-enter: page-enter 200ms ease-out;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0.35;
+  }
 }
 
 @keyframes toast-in {

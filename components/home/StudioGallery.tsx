@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowUpRight } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { useRef } from "react";
 import { SplitReveal } from "@/components/motion/SplitReveal";
@@ -70,7 +70,7 @@ export function StudioGallery({ title, items }: { title: string; items: StudioIt
         <div data-htrack className="flex w-max gap-(--grid-gap) px-(--page-gutter)">
           {items.map((item, i) => (
             <Link key={`${i}-${item.src}`} data-hitem href={item.href} className="group relative aspect-[4/5] w-[min(76vw,340px)] shrink-0 overflow-hidden rounded-[var(--card-radius)] bg-canvas text-white after:absolute after:inset-0 after:bg-[linear-gradient(0deg,rgb(0_0_0/0.65),transparent_55%)] lg:aspect-[3/4] lg:w-[clamp(300px,26vw,420px)] lg:[&:nth-child(even)]:mt-14">
-              <Image src={item.src} alt={item.title} fill sizes="(max-width: 1023px) 76vw, 26vw" className="object-cover transition-[filter] duration-500 group-hover:brightness-110" />
+              <Photo src={item.src} alt={item.title} fill sizes="(max-width: 1023px) 76vw, 26vw" className="object-cover transition-[filter] duration-500 group-hover:brightness-110" />
               <span className="absolute top-4 right-4 z-[2] grid size-9 scale-75 place-items-center rounded-full bg-white/90 text-ink opacity-0 transition-all duration-300 group-hover:scale-100 group-hover:opacity-100">
                 <ArrowUpRight size={15} />
               </span>

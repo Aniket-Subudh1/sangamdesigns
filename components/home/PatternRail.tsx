@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { Reveal } from "@/components/motion/Reveal";
 import { contentClass, kickerClass, trackClass } from "@/lib/styles";
@@ -17,7 +17,7 @@ export function PatternRail({ patterns }: { patterns: { name: string; count: num
             <span className="relative grid aspect-square w-full place-items-center rounded-full p-[5px]">
               <span className="absolute inset-0 rounded-full border-[1.5px] border-dashed border-line transition-[border-color,transform] duration-700 ease-store group-hover:rotate-90 group-hover:border-stitch" />
               <span className="relative size-full overflow-hidden rounded-full bg-canvas">
-                {p.image ? <Image src={p.image} alt="" fill sizes="124px" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.15]" /> : null}
+                {p.image ? <Photo src={p.image} alt="" fill sizes="124px" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.15]" /> : null}
               </span>
             </span>
             <span className="mt-3 font-display text-[12px] leading-tight tracking-[0.08em] uppercase transition-colors group-hover:text-accent">{p.name}</span>

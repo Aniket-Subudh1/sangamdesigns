@@ -1,14 +1,15 @@
 import "server-only";
 import { Binary } from "mongodb";
 import sharp from "sharp";
-import { collections, newId } from "./db";
+import { ORIGINAL_WIDTH, PHOTO_WIDTHS } from "@/lib/photo-sizes";
+import { collections, isDbConfigured, newId } from "./db";
 import type { Actor, MediaDoc } from "./docs";
 import { UserError } from "./errors";
-import { type ByteRange, isS3Configured, putObject, streamObject } from "./storage";
+import { type ByteRange, getObject, isS3Configured, mediaKey, putObject, streamObject } from "./storage";
 
 /** Vercel rejects larger request bodies; the browser shrinks photos before sending. */
 export const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
-const MAX_EDGE = 2000;
+const MAX_EDGE = ORIGINAL_WIDTH;
 
 function videoType(bytes: Buffer) {
   if (bytes.subarray(4, 8).toString("latin1") === "ftyp") return "video/mp4";
@@ -16,7 +17,10 @@ function videoType(bytes: Buffer) {
   return null;
 }
 
-/** Checks the real file contents, re-encodes photos to WebP, and stores the result. */
+/**
+ * Checks the real file contents, re-encodes photos to WebP, and stores the result.
+ * Call `finish` once the person has their answer: it makes the smaller sizes.
+ */
 export async function saveUpload(input: Buffer, name: string, kind: "image" | "video", actor: Actor) {
   if (!input.length) throw new UserError("That file is empty.");
   if (input.length > MAX_UPLOAD_BYTES) throw new UserError("That file is over 4 MB. Please choose a smaller one.");
@@ -54,7 +58,83 @@ export async function saveUpload(input: Buffer, name: string, kind: "image" | "v
     by: actor.name,
     createdAt: new Date(),
   });
-  return { url: `/media/${id}`, width: file.width, height: file.height };
+  const finish = async () => {
+    if (!s3Key || kind === "video") return;
+    /* A size that couldn't be saved now is made when it's first asked for. */
+    await saveSizes(id, file.bytes).catch((error) => console.error(`Couldn't make the smaller sizes of photo ${id}:`, error));
+  };
+  return { url: `/media/${id}`, width: file.width, height: file.height, finish };
+}
+
+const sizedName = (id: string, width: number) => `${id}/${width}`;
+
+async function resize(original: Uint8Array, width: number) {
+  return new Uint8Array(await sharp(original).resize({ width, withoutEnlargement: true }).webp({ quality: 75 }).toBuffer());
+}
+
+/** Stores a photo in the given widths, next to the original. */
+export async function saveSizes(id: string, original: Uint8Array, widths = PHOTO_WIDTHS) {
+  await Promise.all(widths.map(async (width) => putObject(sizedName(id, width), "image/webp", await resize(original, width))));
+}
+
+/* Photos asked for recently, so they aren't fetched from S3 for every visitor. Oldest out first. */
+const KEEP_BYTES = 64 * 1024 * 1024;
+const kept = new Map<string, Uint8Array<ArrayBuffer>>();
+let keptBytes = 0;
+
+function keep(name: string, bytes: Uint8Array<ArrayBuffer>) {
+  if (kept.has(name)) return;
+  kept.set(name, bytes);
+  keptBytes += bytes.byteLength;
+  for (const [oldest, old] of kept) {
+    if (keptBytes <= KEEP_BYTES) break;
+    kept.delete(oldest);
+    keptBytes -= old.byteLength;
+  }
+}
+
+type SizedPhoto = { bytes: Uint8Array<ArrayBuffer>; /** Stores a size that had to be made just now. */ save?: () => Promise<void> };
+const beingRead = new Map<string, Promise<SizedPhoto | null>>();
+
+/** A photo in one of PHOTO_WIDTHS: from memory, from S3, or made from the original if it's missing there. */
+export async function readSized(id: string, width: number): Promise<SizedPhoto | null> {
+  if (!isMediaId(id)) return null;
+  const name = sizedName(id, width);
+  const ready = kept.get(name);
+  if (ready) {
+    kept.delete(name);
+    kept.set(name, ready);
+    return { bytes: ready };
+  }
+  /* Asked for twice at the same moment: read it once. */
+  let reading = beingRead.get(name);
+  if (!reading) {
+    reading = findSized(id, width).finally(() => beingRead.delete(name));
+    beingRead.set(name, reading);
+  }
+  const photo = await reading;
+  if (photo) keep(name, photo.bytes);
+  return photo;
+}
+
+async function findSized(id: string, width: number): Promise<SizedPhoto | null> {
+  const name = sizedName(id, width);
+  if (isS3Configured()) {
+    /* S3 says "not found" or "not allowed" for a missing file, depending on the key. Try the original either way. */
+    const stored = await getObject(mediaKey(name)).catch(() => null);
+    if (stored) return { bytes: new Uint8Array(stored) };
+  }
+  const doc = isDbConfigured() ? await findMedia(id) : null;
+  if (!doc?.type.startsWith("image/")) return null;
+  const bytes = await resize(doc.s3Key ? await getObject(doc.s3Key) : new Uint8Array(doc.data?.buffer ?? []), width);
+  return {
+    bytes,
+    ...(doc.s3Key && {
+      save: async () => {
+        await putObject(name, "image/webp", bytes).catch((error) => console.error(`Couldn't save photo ${name}:`, error));
+      },
+    }),
+  };
 }
 
 /** Which bytes a "Range: bytes=…" header asks for. null = the whole file. */
@@ -66,8 +146,10 @@ export function parseRange(header: string | null, size: number): ByteRange | nul
   return start >= size || start > end ? "invalid" : { start, end };
 }
 
+const isMediaId = (id: string) => /^[a-f0-9]{24}$/.test(id);
+
 export async function findMedia(id: string) {
-  if (!/^[a-f0-9]{24}$/.test(id)) return null;
+  if (!isMediaId(id)) return null;
   const { media } = await collections();
   return media.findOne({ _id: id });
 }

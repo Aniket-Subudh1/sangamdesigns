@@ -1,6 +1,6 @@
 import { ArrowUpRight, Mail, MessageCircle, Phone } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import { Reveal } from "@/components/motion/Reveal";
 import { SplitReveal } from "@/components/motion/SplitReveal";
 import { ContactForm } from "@/components/pages/ContactForm";
@@ -102,7 +102,7 @@ export default async function ContactPage() {
         <Reveal stagger={0.08} className="grid grid-cols-3 gap-(--grid-gap)">
           {shots.map((src) => (
             <div key={src} data-reveal-item className="group relative aspect-[4/3] overflow-hidden rounded-[var(--card-radius)] bg-white">
-              <Image src={src} alt="Custom order by Sangam Designs" fill sizes="33vw" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.05]" />
+              <Photo src={src} alt="Custom order by Sangam Designs" fill sizes="33vw" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.05]" />
             </div>
           ))}
         </Reveal>

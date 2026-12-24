@@ -21,9 +21,8 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
   const user = await requireUser("customers");
   const { id } = await params;
   const { customers, orders } = await collections();
-  const customer = await customers.findOne({ _id: id });
+  const [customer, stats, history] = await Promise.all([customers.findOne({ _id: id }), customerStats([id]).then((m) => m.get(id) ?? NO_STATS), orders.find({ customerId: id }).sort({ placedAt: -1 }).limit(100).toArray()]);
   if (!customer) notFound();
-  const [stats, history] = await Promise.all([customerStats([id]).then((m) => m.get(id) ?? NO_STATS), orders.find({ customerId: id }).sort({ placedAt: -1 }).limit(100).toArray()]);
   const seesOrders = can(user, "orders");
   const line = "flex items-start gap-2.5 text-sm text-steel";
   const { address } = customer;

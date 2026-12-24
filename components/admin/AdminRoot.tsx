@@ -19,6 +19,9 @@ export function useAdmin() {
   return root;
 }
 
+/** Sent after every successful save, so the counts in the menu can catch up. */
+export const SAVED_EVENT = "sangam-saved";
+
 export function rememberChoice(name: string, value: string) {
   document.cookie = `${name}=${value}; path=/admin; max-age=31536000; samesite=lax`;
 }
@@ -95,6 +98,7 @@ export function useSave() {
           return;
         }
         setErrors({});
+        window.dispatchEvent(new Event(SAVED_EVENT));
         if (options.success) notify(typeof options.success === "function" ? options.success(result.data) : options.success);
         options.done?.(result.data);
       });

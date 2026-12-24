@@ -8,7 +8,7 @@ import { can, ENQUIRY_STATUSES } from "@/lib/admin/types";
 import { requireUser } from "@/lib/server/auth";
 import { collections } from "@/lib/server/db";
 import type { EnquiryDoc } from "@/lib/server/docs";
-import { paging, param } from "@/lib/server/lists";
+import { countTabs, param, readPage } from "@/lib/server/lists";
 import { contains, phoneMatch } from "@/lib/server/search";
 
 export const metadata: Metadata = { title: "Enquiries" };
@@ -26,18 +26,26 @@ export default async function EnquiriesPage({ searchParams }: PageProps<"/admin/
   const phone = phoneMatch(q);
   const base: Filter<EnquiryDoc> = q ? { $or: [{ name: contains(q) }, { email: contains(q) }, { message: contains(q) }, { "product.name": contains(q) }, ...(phone ? [{ phone }] : [])] } : {};
   const tab = TABS.find((t) => t.key === param(params.status)) ?? TABS[0];
-  const counts = await Promise.all(TABS.map((t) => enquiries.countDocuments({ $and: [base, t.filter] })));
-  const total = counts[TABS.indexOf(tab)];
-  const { page, pages, skip } = paging(params.page, total, SIZE);
-  const docs = await enquiries
-    .find({ $and: [base, tab.filter] })
-    .sort({ createdAt: -1 })
-    .skip(skip)
-    .limit(SIZE)
-    .toArray();
-  /* A link from the activity log can point at a message that isn't on this page. */
   const openId = param(params.open);
-  const linked = openId && !docs.some((d) => d._id === openId) ? await enquiries.findOne({ _id: openId }) : null;
+  const counting = countTabs(enquiries, base, TABS);
+  const [{ rows: docs, total, page, pages }, counts, opened] = await Promise.all([
+    readPage(
+      params.page,
+      SIZE,
+      counting.then((n) => n[TABS.indexOf(tab)]),
+      (skip) =>
+        enquiries
+          .find({ $and: [base, tab.filter] })
+          .sort({ createdAt: -1 })
+          .skip(skip)
+          .limit(SIZE)
+          .toArray(),
+    ),
+    counting,
+    openId ? enquiries.findOne({ _id: openId }) : null,
+  ]);
+  /* A link from the activity log can point at a message that isn't on this page. */
+  const linked = docs.some((d) => d._id === openId) ? null : opened;
   const toRow = ({ _id, ...e }: EnquiryDoc): EnquiryRow => ({ id: _id, ...e });
 
   return (

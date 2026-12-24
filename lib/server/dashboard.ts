@@ -1,9 +1,12 @@
 import "server-only";
+import type { Collection } from "mongodb";
 import { type AdminUser, can, OPEN_STATUSES, VOID_STATUSES } from "@/lib/admin/types";
 import { addDays, addMonths, daysBetween, formatDay, istDay, monthStart } from "@/lib/dates";
 import { LOW_STOCK } from "./badges";
 import { collections } from "./db";
-import { expensesIn, moneyIn, salesSeries, salesSummary } from "./reports";
+import type { OrderDoc } from "./docs";
+import { countTabs } from "./lists";
+import { expensesIn, moneyIn, salesByDay, salesIn, summarise, within } from "./reports";
 
 /** This month so far, and the same number of days last month. */
 function monthRanges(today: string) {
@@ -18,14 +21,12 @@ function monthRanges(today: string) {
 export async function moneyOverview() {
   const today = istDay(new Date());
   const ranges = monthRanges(today);
-  const [sales, salesBefore, received, spent, thisMonth, lastMonth] = await Promise.all([
-    salesSummary(ranges.now),
-    salesSummary(ranges.before),
-    moneyIn(ranges.now),
-    expensesIn(ranges.now),
-    salesSeries(ranges.now),
-    salesSeries(ranges.lastMonth),
-  ]);
+  const [rows, received, spent] = await Promise.all([salesIn({ from: ranges.lastMonth.from, to: ranges.now.to }), moneyIn(ranges.now), expensesIn(ranges.now)]);
+  const sold = within(rows, ranges.now);
+  const sales = summarise(sold);
+  const salesBefore = summarise(within(rows, ranges.before));
+  const thisMonth = salesByDay(sold, ranges.now);
+  const lastMonth = salesByDay(within(rows, ranges.lastMonth), ranges.lastMonth);
   const runningTotal = (points: { value: number }[]) => {
     let sum = 0;
     return points.map((p) => (sum += p.value));
@@ -48,27 +49,51 @@ export async function moneyOverview() {
   };
 }
 
+const IN_SHOP = { hidden: { $ne: true } };
+const SHOP_COUNTS = [{ filter: {} }, { filter: LOW_STOCK }, { filter: { stock: 0 } }, { filter: { stock: { $gt: 0 }, price: null } }, { filter: { "images.0": { $exists: false } } }];
+
+type OrderTotals = {
+  byStatus: { _id: string; n: number }[];
+  owed: { amount: number; n: number }[];
+  month: { total: number; paid: number; n: number; delivered: number }[];
+  shippedLong: { n: number }[];
+};
+
+/** Every order figure on the overview, in one question. */
+function orderTotals(orders: Collection<OrderDoc>, now: Date) {
+  const live = { status: { $nin: VOID_STATUSES } };
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 86_400_000);
+  return orders
+    .aggregate<OrderTotals>([
+      { $project: { status: 1, balance: 1, total: 1, paid: 1, placedAt: 1, updatedAt: 1 } },
+      {
+        $facet: {
+          byStatus: [{ $group: { _id: "$status", n: { $sum: 1 } } }],
+          owed: [{ $match: { ...live, balance: { $gt: 0 } } }, { $group: { _id: null, amount: { $sum: "$balance" }, n: { $sum: 1 } } }],
+          month: [
+            { $match: { ...live, placedAt: { $gte: daysAgo(30) } } },
+            { $group: { _id: null, total: { $sum: "$total" }, paid: { $sum: "$paid" }, n: { $sum: 1 }, delivered: { $sum: { $cond: [{ $eq: ["$status", "delivered"] }, 1, 0] } } } },
+          ],
+          shippedLong: [{ $match: { status: "shipped", updatedAt: { $lt: daysAgo(7) } } }, { $count: "n" }],
+        },
+      },
+    ])
+    .next();
+}
+
 /** Work waiting to be done, limited to what this person can open. */
 export async function workOverview(user: AdminUser) {
   const c = await collections();
   const seesOrders = can(user, "orders");
-  const live = { status: { $nin: VOID_STATUSES } };
-  const monthAgo = new Date(new Date().getTime() - 30 * 86_400_000);
-  const [byStatus, owed, recent, pay, newEnquiries, low, soldOut, inShop, unpriced, noPhoto, shippedLong] = await Promise.all([
-    seesOrders ? c.orders.aggregate<{ _id: string; n: number }>([{ $group: { _id: "$status", n: { $sum: 1 } } }]).toArray() : [],
-    seesOrders ? c.orders.aggregate<{ amount: number; n: number }>([{ $match: { ...live, balance: { $gt: 0 } } }, { $group: { _id: null, amount: { $sum: "$balance" }, n: { $sum: 1 } } }]).next() : null,
+  const [totals, recent, newEnquiries, [inShop, low, soldOut, unpriced, noPhoto]] = await Promise.all([
+    seesOrders ? orderTotals(c.orders, new Date()) : null,
     seesOrders ? c.orders.find().sort({ placedAt: -1, _id: -1 }).limit(6).toArray() : [],
-    seesOrders
-      ? c.orders.aggregate<{ total: number; paid: number; n: number; delivered: number }>([{ $match: { ...live, placedAt: { $gte: monthAgo } } }, { $group: { _id: null, total: { $sum: "$total" }, paid: { $sum: "$paid" }, n: { $sum: 1 }, delivered: { $sum: { $cond: [{ $eq: ["$status", "delivered"] }, 1, 0] } } } }]).next()
-      : null,
     can(user, "enquiries") ? c.enquiries.countDocuments({ status: "new" }) : 0,
-    can(user, "stock") ? c.products.countDocuments(LOW_STOCK) : 0,
-    can(user, "stock") ? c.products.countDocuments({ hidden: { $ne: true }, stock: 0 }) : 0,
-    c.products.countDocuments({ hidden: { $ne: true } }),
-    can(user, "products") ? c.products.countDocuments({ hidden: { $ne: true }, stock: { $gt: 0 }, price: null }) : 0,
-    can(user, "products") ? c.products.countDocuments({ hidden: { $ne: true }, "images.0": { $exists: false } }) : 0,
-    seesOrders ? c.orders.countDocuments({ status: "shipped", updatedAt: { $lt: new Date(new Date().getTime() - 7 * 86_400_000) } }) : 0,
+    countTabs(c.products, IN_SHOP, SHOP_COUNTS),
   ]);
+  const byStatus = totals?.byStatus ?? [];
+  const owed = totals?.owed[0];
+  const pay = totals?.month[0];
   const count = (status: string) => byStatus.find((s) => s._id === status)?.n ?? 0;
   return {
     status: { new: count("new"), confirmed: count("confirmed"), packed: count("packed"), shipped: count("shipped") },
@@ -77,11 +102,11 @@ export async function workOverview(user: AdminUser) {
     recent,
     month: { total: pay?.total ?? 0, paid: pay?.paid ?? 0, orders: pay?.n ?? 0, delivered: pay?.delivered ?? 0 },
     newEnquiries,
-    low,
-    soldOut,
     inShop,
-    unpriced,
-    noPhoto,
-    shippedLong,
+    low: can(user, "stock") ? low : 0,
+    soldOut: can(user, "stock") ? soldOut : 0,
+    unpriced: can(user, "products") ? unpriced : 0,
+    noPhoto: can(user, "products") ? noPhoto : 0,
+    shippedLong: totals?.shippedLong[0]?.n ?? 0,
   };
 }

@@ -5,22 +5,27 @@ import { collections } from "./db";
 import type { OrderDoc } from "./docs";
 
 export type Range = { from: string; to: string };
-type Row = Pick<OrderDoc, "items" | "total" | "placedAt" | "channel" | "status">;
+export type SaleRow = Pick<OrderDoc, "items" | "total" | "placedAt" | "channel" | "status">;
 
 /** Both days are included, in India time. */
 const between = ({ from, to }: Range) => ({ $gte: istStart(from), $lt: istStart(addDays(to, 1)) });
 
 /** Orders that count as sales in the period, by the day they were placed. */
-async function salesIn(range: Range): Promise<Row[]> {
+export async function salesIn(range: Range): Promise<SaleRow[]> {
   const { orders } = await collections();
   return orders
     .find({ placedAt: between(range), status: { $nin: VOID_STATUSES } })
-    .project<Row>({ items: 1, total: 1, placedAt: 1, channel: 1, status: 1 })
+    .project<SaleRow>({ items: 1, total: 1, placedAt: 1, channel: 1, status: 1 })
     .toArray();
 }
 
-export async function salesSummary(range: Range) {
-  const rows = await salesIn(range);
+/** The part of rows already read that falls in a shorter period, so one question can answer several. */
+export function within(rows: SaleRow[], range: Range) {
+  const { $gte, $lt } = between(range);
+  return rows.filter((o) => o.placedAt >= $gte && o.placedAt < $lt);
+}
+
+export function summarise(rows: SaleRow[]) {
   return { orders: rows.length, sales: rows.reduce((s, o) => s + o.total, 0), pieces: rows.reduce((s, o) => s + o.items.reduce((n, i) => n + i.qty, 0), 0) };
 }
 
@@ -33,10 +38,11 @@ export function buckets(range: Range): { unit: "day" | "month"; keys: string[] }
   return { unit: "month", keys };
 }
 
-export async function salesSeries(range: Range) {
+/** `rows` are the sales in the period. */
+export function salesByDay(rows: SaleRow[], range: Range) {
   const { unit, keys } = buckets(range);
   const totals = new Map(keys.map((k) => [k, 0]));
-  for (const o of await salesIn(range)) {
+  for (const o of rows) {
     const day = istDay(o.placedAt);
     const key = unit === "day" ? day : monthStart(day);
     totals.set(key, (totals.get(key) ?? 0) + o.total);
@@ -95,9 +101,8 @@ export async function cashSeries(range: Range) {
 
 export type Breakdown = { key: string; label: string; value: number; count: number };
 
-export async function salesReport(range: Range) {
-  const [rows, categoryDocs] = await Promise.all([salesIn(range), (await collections()).categories.find().toArray()]);
-  const names = new Map(categoryDocs.map((c) => [c._id, c.name]));
+/** What sold in a period and where. `names` are the category names by address. */
+export function salesReport(rows: SaleRow[], names: Map<string, string>) {
   const channels = new Map<string, Breakdown>();
   const categories = new Map<string, Breakdown>();
   const pieces = new Map<string, Breakdown>();

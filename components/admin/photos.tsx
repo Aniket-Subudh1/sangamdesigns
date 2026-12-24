@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronLeft, ChevronRight, ImagePlus, Images, Trash2, Upload } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import { type DragEvent, useEffect, useRef, useState } from "react";
 import type { PhotoChoice } from "@/app/admin/api/photos/route";
 import { useAdmin } from "./AdminRoot";
@@ -77,7 +77,7 @@ export function PhotoList({ label, hint, value, onChange, max = 20 }: { label: s
             }}
             className={cn("group relative aspect-square cursor-grab overflow-hidden rounded-xl bg-band", dragged === i && "opacity-40")}
           >
-            <Image src={src} alt={`Photo ${i + 1}`} fill sizes="200px" loading={i < 4 ? "eager" : "lazy"} className="pointer-events-none object-cover" />
+            <Photo src={src} alt={`Photo ${i + 1}`} fill sizes="200px" loading={i < 4 ? "eager" : "lazy"} className="pointer-events-none object-cover" />
             {i === 0 ? <span className="absolute top-1.5 left-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[11px] font-medium text-white">Main</span> : null}
             <span className="absolute inset-x-0.5 bottom-0.5 flex justify-between opacity-100 transition-opacity pointer-fine:opacity-0 pointer-fine:group-focus-within:opacity-100 pointer-fine:group-hover:opacity-100">
               <span className="flex gap-1 pointer-coarse:gap-0">
@@ -150,7 +150,7 @@ function ExistingPhotos({ onPick }: { onPick: (src: string) => void }) {
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
           {photos.map((p) => (
             <button key={p.src} type="button" title={p.label} onClick={() => onPick(p.src)} className="relative aspect-square overflow-hidden rounded-xl bg-band ring-accent hover:ring-2">
-              <Image src={p.src} alt={p.label} fill sizes="140px" className="object-cover" />
+              <Photo src={p.src} alt={p.label} fill sizes="140px" className="object-cover" />
             </button>
           ))}
         </div>
@@ -170,7 +170,7 @@ export function PhotoInput({ label, hint, value, onChange, error, clearable, sha
     <div className="grid content-start gap-1.5">
       <span className={labelClass}>{label}</span>
       <div className={cn("relative w-full max-w-72 overflow-hidden rounded-xl border bg-band", error ? "border-danger" : "border-line", shape)}>
-        {value ? <Image src={value} alt="" fill sizes="300px" loading="eager" className="object-cover" /> : <span className="absolute inset-0 grid place-items-center text-xs text-muted">No photo</span>}
+        {value ? <Photo src={value} alt="" fill sizes="300px" loading="eager" className="object-cover" /> : <span className="absolute inset-0 grid place-items-center text-xs text-muted">No photo</span>}
         {left ? (
           <span className="absolute inset-0 grid place-items-center bg-card/70">
             <Spinner size={20} />

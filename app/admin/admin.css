@@ -134,6 +134,34 @@
   }
 }
 
+/* A thin line across the top from the moment a page is asked for until it arrives. */
+.admin-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: admin-progress 8s cubic-bezier(0.05, 0.8, 0.2, 1) both;
+  pointer-events: none;
+}
+
+@keyframes admin-progress {
+  from {
+    transform: scaleX(0.08);
+  }
+
+  to {
+    transform: scaleX(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-progress {
+    animation: none;
+  }
+}
+
 .admin-skeleton {
   border-radius: 10px;
   background: var(--band);

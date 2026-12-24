@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { useRef } from "react";
 import { MagneticButton } from "@/components/motion/MagneticButton";
@@ -60,7 +60,7 @@ export function Hero({ content, feature, count }: { content: HomeContent["hero"]
         <div data-hero-media className="relative min-h-0 overflow-hidden rounded-[var(--card-radius)] bg-canvas">
           <Parallax amount={14} start="top top">
             <div data-hero-img className="absolute inset-0">
-              <Image src={content.image} alt={content.imageLinkLabel || content.imageTitle} fill preload sizes="(max-width: 767px) 100vw, 58vw" className="object-cover object-[50%_60%]" />
+              <Photo src={content.image} alt={content.imageLinkLabel || content.imageTitle} fill preload fetchPriority="high" sizes="(max-width: 767px) 100vw, 58vw" className="object-cover object-[50%_60%]" />
             </div>
           </Parallax>
           <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgb(0_0_0/0.55)_100%)]" />
@@ -112,7 +112,7 @@ export function Hero({ content, feature, count }: { content: HomeContent["hero"]
 
           <div className="hero-promos hidden min-h-0 grid-cols-1 gap-(--grid-gap) overflow-hidden md:grid xl:grid-cols-[1.05fr_0.95fr]">
             <Link data-hero-card href={feature.href} className="group relative min-h-0 overflow-hidden rounded-[var(--card-radius)] bg-mist">
-              <Image src={feature.image} alt={feature.name} fill sizes="(max-width: 1279px) 42vw, 24vw" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.05]" />
+              <Photo src={feature.image} alt={feature.name} fill sizes="(max-width: 1279px) 42vw, 24vw" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.05]" />
               <span className="absolute top-4 left-4 rounded-full bg-white px-3 py-1.5 font-display text-[11px] tracking-[0.12em] uppercase">{feature.label}</span>
               <span className="absolute right-4 bottom-4 left-4 flex items-center justify-between gap-2 rounded-full bg-white/92 py-2 pr-2 pl-4 font-display text-[12px] tracking-[0.1em] uppercase backdrop-blur">
                 <span className="truncate">{feature.name}</span>

@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { Reveal } from "@/components/motion/Reveal";
 import { SplitReveal } from "@/components/motion/SplitReveal";
@@ -60,14 +60,14 @@ export function ShopView({
         </div>
         {heroImage ? (
           <div className="relative hidden min-h-[300px] overflow-hidden md:block">
-            <Image src={heroImage} alt="" fill preload sizes="40vw" className="object-cover" />
+            <Photo src={heroImage} alt="" fill preload sizes="40vw" className="object-cover" />
             <span className="absolute right-4 bottom-4 rounded-full bg-white/92 px-3 py-1.5 font-sans text-[11px] font-semibold tabular-nums backdrop-blur">{pieces(products.length)}</span>
           </div>
         ) : null}
       </div>
       <StitchLine className="my-8" />
       {products.length ? (
-        <ProductGrid products={products} chips={chips} toolbar />
+        <ProductGrid products={products} chips={chips} eager={4} toolbar />
       ) : (
         <Reveal>
           <ComingSoon category={category} />

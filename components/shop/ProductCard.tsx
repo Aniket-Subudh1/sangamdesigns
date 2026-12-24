@@ -1,15 +1,15 @@
 "use client";
 
 import { MessageCircle, Plus, RotateCcw } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
-import { type MouseEvent, type PointerEvent, useRef } from "react";
+import { type MouseEvent, type PointerEvent, useRef, useState } from "react";
 import { Price } from "@/components/ui/Price";
 import { PatchworkPlaceholder } from "@/components/ui/PatchworkPlaceholder";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Swatches } from "@/components/ui/Swatches";
 import { flyToCart } from "@/lib/fly-to-cart";
-import { gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
+import { gsap, prefersReducedMotion } from "@/lib/gsap";
 import { useStore } from "@/lib/store";
 import type { ProductSummary } from "@/lib/types";
 
@@ -27,17 +27,11 @@ export function ProductCard({
   const chipRef = useRef<HTMLSpanElement>(null);
   const chipX = useRef<gsap.QuickToFunc | null>(null);
   const chipY = useRef<gsap.QuickToFunc | null>(null);
+  /* Someone pointing at the card will probably open it, so its page is fetched then. */
+  const [near, setNear] = useState(false);
+  const prefetch = near ? true : "auto";
   const href = `/product/${product.slug}`;
   const purchasable = product.price !== null && product.status === "available";
-
-  useGSAP(
-    () => {
-      if (!chipRef.current) return;
-      chipX.current = gsap.quickTo(chipRef.current, "x", { duration: 0.45, ease: "power3.out" });
-      chipY.current = gsap.quickTo(chipRef.current, "y", { duration: 0.45, ease: "power3.out" });
-    },
-    { scope: mediaRef },
-  );
 
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || prefersReducedMotion()) return;
@@ -49,11 +43,15 @@ export function ProductCard({
   const onEnter = (e: PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || prefersReducedMotion()) return;
     const rect = mediaRef.current?.getBoundingClientRect();
-    if (rect && chipRef.current) gsap.set(chipRef.current, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+    if (!rect || !chipRef.current) return;
+    gsap.set(chipRef.current, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+    chipX.current ??= gsap.quickTo(chipRef.current, "x", { duration: 0.45, ease: "power3.out" });
+    chipY.current ??= gsap.quickTo(chipRef.current, "y", { duration: 0.45, ease: "power3.out" });
     gsap.to(chipRef.current, { scale: 1, autoAlpha: 1, duration: 0.35, ease: "back.out(2)" });
   };
   const onLeave = () => {
-    gsap.to(chipRef.current, { scale: 0.4, autoAlpha: 0, duration: 0.25 });
+    /* Opening the piece puts the card away before the mouse "leaves" it. */
+    if (chipRef.current) gsap.to(chipRef.current, { scale: 0.4, autoAlpha: 0, duration: 0.25 });
   };
 
   const action = (e: MouseEvent<HTMLButtonElement>) => {
@@ -76,7 +74,7 @@ export function ProductCard({
   const actionLabel = product.status === "sold" ? "Request similar" : purchasable ? "Add" : "Enquire";
 
   return (
-    <article className="group relative min-w-0 rounded-[20px] bg-white p-2.5 shadow-[0_1px_0_rgb(17_18_15/0.06)] transition-[transform,box-shadow] duration-300 ease-store hover:-translate-y-1 hover:shadow-[0_18px_45px_rgb(17_18_15/0.1)]">
+    <article onPointerEnter={() => setNear(true)} onTouchStart={() => setNear(true)} onFocus={() => setNear(true)} className="group relative min-w-0 rounded-[20px] bg-white p-2.5 shadow-[0_1px_0_rgb(17_18_15/0.06)] transition-[transform,box-shadow] duration-300 ease-store hover:-translate-y-1 hover:shadow-[0_18px_45px_rgb(17_18_15/0.1)]">
       <div
         ref={mediaRef}
         className="relative aspect-[4/5] overflow-hidden rounded-[15px] bg-canvas motion-safe:can-hover:cursor-none"
@@ -86,7 +84,7 @@ export function ProductCard({
       >
         {product.image ? (
           <>
-            <Image
+            <Photo
               src={product.image}
               alt={`${product.name} — Sangam Designs`}
               fill
@@ -95,13 +93,13 @@ export function ProductCard({
               className={`object-cover transition-[transform,opacity] duration-[700ms] ease-store group-hover:scale-[1.05] ${product.hoverImage ? "group-hover:opacity-0" : ""} ${product.status === "sold" ? "saturate-[0.65]" : ""}`}
             />
             {product.hoverImage ? (
-              <Image src={product.hoverImage} alt="" fill sizes={sizes} className="scale-[1.08] object-cover opacity-0 transition-[transform,opacity] duration-[700ms] ease-store group-hover:scale-100 group-hover:opacity-100" />
+              <Photo src={product.hoverImage} alt="" fill sizes={sizes} className="scale-[1.08] object-cover opacity-0 transition-[transform,opacity] duration-[700ms] ease-store group-hover:scale-100 group-hover:opacity-100" />
             ) : null}
           </>
         ) : (
           <PatchworkPlaceholder seed={product.slug} colors={product.colors} />
         )}
-        <Link href={href} className="absolute inset-0 z-[1]" aria-label={`View ${product.name}`} />
+        <Link href={href} prefetch={prefetch} className="absolute inset-0 z-[1]" aria-label={`View ${product.name}`} />
         <StatusBadge product={product} className="absolute top-3 left-3 z-[2]" />
         <span className="pointer-events-none absolute top-3 right-3 z-[2] max-w-[45%] truncate rounded-full bg-black/60 px-2 py-1 font-sans text-[11px] font-medium text-white tabular-nums backdrop-blur">
           {product.skus[0]}
@@ -126,7 +124,7 @@ export function ProductCard({
           {actionLabel}
         </button>
       </div>
-      <Link href={href} className="@container block px-1 pt-4 pb-1.5">
+      <Link href={href} prefetch={prefetch} className="@container block px-1 pt-4 pb-1.5">
         <div className="mb-1 flex flex-col gap-1.5 @min-[340px]:flex-row @min-[340px]:items-start @min-[340px]:justify-between @min-[340px]:gap-3">
           <h3 className="m-0 line-clamp-2 wrap-anywhere font-display text-[14px] leading-[1.08] font-medium tracking-[0.02em] text-ink uppercase @min-[220px]:text-[16px]">{product.name}</h3>
           <Price product={product} className="shrink-0 text-[12px] @min-[220px]:text-[13px] @min-[340px]:pt-0.5 @min-[340px]:text-right" />

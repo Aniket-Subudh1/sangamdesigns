@@ -1,10 +1,11 @@
 "use client";
 
 import { ArrowLeft, ArrowRight, ArrowUpRight, X } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { EASE, Flip, gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
+import { EASE, gsap, prefersReducedMotion, useGSAP } from "@/lib/gsap";
+import { Flip } from "@/lib/gsap-flip";
 import { useScrollLock } from "@/lib/lenis";
 import { useDialog } from "@/lib/use-dialog";
 
@@ -94,7 +95,7 @@ export function PhotoViewer({
         }}
       >
         <div data-frame className="relative size-full max-w-[1400px] overflow-hidden">
-          <Image key={photo.src} src={photo.src} alt={photo.alt} fill loading="eager" sizes="95vw" className="object-contain" />
+          <Photo key={photo.src} src={photo.src} alt={photo.alt} fill loading="eager" sizes="95vw" className="object-contain" />
         </div>
       </div>
       <div className="flex items-center justify-between gap-3 px-4 pb-4 sm:px-6 sm:pb-6">

@@ -1,5 +1,5 @@
 import { ArrowLeft, ArrowUpRight, ImageOff, type LucideIcon, TrendingDown, TrendingUp } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { labelOf, ORDER_STATUSES, type OrderStatus, PAYMENT_STATES, type PaymentState, type Tone, VOID_STATUSES } from "@/lib/admin/types";
@@ -188,7 +188,7 @@ export function deltaOf(now: number, before: number, moreIsGood = true): Delta |
 export function Thumb({ src, size = 40, className }: { src: string | null | undefined; size?: number; className?: string }) {
   return (
     <span className={cn("relative grid shrink-0 place-items-center overflow-hidden rounded-lg bg-band text-muted", className)} style={{ width: size, height: size }}>
-      {src ? <Image src={src} alt="" fill sizes={`${size * 2}px`} className="object-cover" /> : <ImageOff size={Math.round(size * 0.4)} strokeWidth={1.5} />}
+      {src ? <Photo src={src} alt="" fill sizes={`${size * 2}px`} className="object-cover" /> : <ImageOff size={Math.round(size * 0.4)} strokeWidth={1.5} />}
     </span>
   );
 }

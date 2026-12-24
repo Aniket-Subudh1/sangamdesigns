@@ -14,15 +14,15 @@ export default async function EditProductPage({ params }: PageProps<"/admin/prod
   const user = await requireUser("products");
   const { id } = await params;
   const { products, orders } = await collections();
-  const product = await products.findOne({ _id: id });
-  if (!product) notFound();
-  const [choices, onOrders, sold] = await Promise.all([
+  const [product, choices, onOrders, sold] = await Promise.all([
+    products.findOne({ _id: id }),
     formChoices(),
     orders.findOne({ "items.productId": id }, { projection: { _id: 1 } }),
     orders
       .aggregate<{ pieces: number }>([{ $match: { "items.productId": id, status: { $nin: ["cancelled", "returned"] } } }, { $unwind: "$items" }, { $match: { "items.productId": id } }, { $group: { _id: null, pieces: { $sum: "$items.qty" } } }])
       .toArray(),
   ]);
+  if (!product) notFound();
   return (
     <ProductForm
       /* A fresh form after each save, so it always starts from what's stored. */

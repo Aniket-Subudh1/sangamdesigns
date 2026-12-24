@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Spinner } from "./Dialog";
 import { SearchBox } from "./fields";
+import { startMoving, useMoving } from "./moving";
 import { buttonClass, cn, inputClass } from "./ui";
 
 /* Filters live in the page address, so Back, reload and shared links keep them. */
@@ -25,7 +26,11 @@ function useQuery() {
     const query = next.toString();
     return query ? `${pathname}?${query}` : pathname;
   };
-  return { params, pending, href, go: (changes: Record<string, string | null>) => start(() => router.replace(href(changes), { scroll: false })) };
+  const go = (changes: Record<string, string | null>) => {
+    startMoving(href(changes));
+    start(() => router.replace(href(changes), { scroll: false }));
+  };
+  return { params, pathname, pending, href, go };
 }
 
 export function SearchFilter({ placeholder }: { placeholder: string }) {
@@ -81,8 +86,9 @@ export function DateFilter({ name, label }: { name: string; label: string }) {
 
 /** Tabs that filter the list below, with counts. */
 export function TabFilter({ name, tabs }: { name: string; tabs: { key: string; label: string; count?: number }[] }) {
-  const { params, href } = useQuery();
-  const value = params.get(name) ?? "";
+  const { params, pathname, href } = useQuery();
+  const moving = useMoving();
+  const value = (moving?.pathname === pathname ? moving.searchParams : params).get(name) ?? "";
   return (
     <nav aria-label="Filter" className="no-scrollbar -mx-1 flex min-w-0 gap-1 overflow-x-auto px-1 py-0.5">
       {tabs.map((t) => (
@@ -125,7 +131,8 @@ export function Pager({ page, pages, total, noun }: { page: number; pages: numbe
 
 /** Tabs that move between the pages of one area. */
 export function AreaTabs({ tabs }: { tabs: { href: string; label: string }[] }) {
-  const pathname = usePathname();
+  const here = usePathname();
+  const pathname = useMoving()?.pathname ?? here;
   return (
     <nav aria-label="Section" className="no-scrollbar flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-card p-1 shadow-card">
       {tabs.map((t) => (

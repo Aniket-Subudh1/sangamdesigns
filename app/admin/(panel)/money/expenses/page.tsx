@@ -8,7 +8,7 @@ import { addDays, istDay, istStart } from "@/lib/dates";
 import { formatPrice } from "@/lib/format";
 import { requireUser } from "@/lib/server/auth";
 import { collections } from "@/lib/server/db";
-import { paging, param } from "@/lib/server/lists";
+import { param, readPage } from "@/lib/server/lists";
 import { PERIODS, readPeriod } from "@/lib/server/periods";
 
 export const metadata: Metadata = { title: "Expenses" };
@@ -24,9 +24,14 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/admin/m
   const category = EXPENSE_CATEGORIES.find((c) => c.key === param(params.type))?.key;
   const { expenses } = await collections();
   const filter = { date: { $gte: istStart(period.from), $lt: istStart(addDays(period.to, 1)) }, ...(category && { category }) };
-  const totals = await expenses.aggregate<{ n: number; amount: number }>([{ $match: filter }, { $group: { _id: null, n: { $sum: 1 }, amount: { $sum: "$amount" } } }]).next();
-  const { page, pages, skip } = paging(params.page, totals?.n ?? 0, SIZE);
-  const docs = await expenses.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(SIZE).toArray();
+  const adding = expenses.aggregate<{ n: number; amount: number }>([{ $match: filter }, { $group: { _id: null, n: { $sum: 1 }, amount: { $sum: "$amount" } } }]).next();
+  const { rows: docs, page, pages } = await readPage(
+    params.page,
+    SIZE,
+    adding.then((t) => t?.n ?? 0),
+    (skip) => expenses.find(filter).sort({ date: -1, createdAt: -1 }).skip(skip).limit(SIZE).toArray(),
+  );
+  const totals = await adding;
 
   return (
     <Page>

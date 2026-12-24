@@ -40,7 +40,9 @@ Object.assign(process.env, { S3_BUCKET: "test-bucket", S3_REGION: "ap-south-1", 
 
 const { collections, getClient, getDb } = await import("@/lib/server/db");
 const { movePhotos, undoMove } = await import("../scripts/move-photos");
-const { findMedia, mediaBody, parseRange } = await import("@/lib/server/media");
+const { makePhotoSizes } = await import("../scripts/photo-sizes");
+const { PHOTO_WIDTHS } = await import("@/lib/photo-sizes");
+const { findMedia, mediaBody, parseRange, readSized, saveUpload } = await import("@/lib/server/media");
 const { readPhotoMap, swapPhotos } = await import("@/lib/server/photos");
 const { getHomeSettings } = await import("@/lib/server/settings");
 const c = await collections();
@@ -165,4 +167,73 @@ test("swapping only touches whole addresses", () => {
   const map = { "/a.webp": "/media/1" };
   const at = new Date();
   assert.deepEqual(swapPhotos({ a: "/a.webp", b: "see /a.webp", c: [null, 3, "/a.webp"], at, constructor: "toString" }, map), { a: "/media/1", b: "see /a.webp", c: [null, 3, "/media/1"], at, constructor: "toString" });
+});
+
+const actor = { id: "u1", name: "Tester" };
+const sizesOf = (id: string) => [...stored.keys()].flatMap((key) => (key.includes(`/${id}/`) ? [Number(key.split("/").at(-1))] : [])).sort((a, b) => a - b);
+const wide = () => sharp({ create: { width: 1600, height: 800, channels: 3, background: "teal" } }).webp().toBuffer();
+
+test("every photo gets every size once, and the originals stay as they were", async () => {
+  await movePhotos(folder);
+  const originals = new Map(stored);
+  assert.deepEqual(await makePhotoSizes(), { photos: 3, made: 3 * PHOTO_WIDTHS.length }, "the film has no sizes");
+  for (const [key, bytes] of originals) assert.ok(stored.get(key)!.equals(bytes));
+  for (const key of stored.keys()) assert.match(key, /^\/test-bucket\/sangamdesigns\/media\/[a-f0-9]{24}(\/\d+)?$/);
+  const writes = rules.writes;
+  assert.deepEqual(await makePhotoSizes(), { photos: 3, made: 0 });
+  assert.equal(rules.writes, writes, "a second run saves nothing");
+  const gone = [...stored.keys()].find((key) => key.endsWith("/384"))!;
+  stored.delete(gone);
+  assert.equal((await makePhotoSizes()).made, 1, "only the missing one is made");
+  assert.ok(stored.has(gone));
+});
+
+test("a failed run says so and can be finished later", async () => {
+  await movePhotos(folder);
+  rules.refuse = rules.writes + 2;
+  await assert.rejects(makePhotoSizes(), /1 of 3 photos aren't finished/);
+  const { made } = await makePhotoSizes();
+  assert.ok(made >= 1 && made < 3 * PHOTO_WIDTHS.length);
+});
+
+test("an upload gets its sizes, and they're the right width", async () => {
+  const { url, finish } = await saveUpload(await wide(), "wide.webp", "image", actor);
+  const id = url.slice(7);
+  assert.deepEqual(sizesOf(id), [], "the person isn't kept waiting for these");
+  await finish();
+  assert.deepEqual(sizesOf(id), PHOTO_WIDTHS);
+  for (const width of PHOTO_WIDTHS) {
+    const photo = (await readSized(id, width))!;
+    assert.equal((await sharp(photo.bytes).metadata()).width, width);
+    assert.equal(photo.save, undefined);
+  }
+});
+
+test("a missing size is made from the original, and saved for next time", async () => {
+  const { url } = await saveUpload(await wide(), "wide.webp", "image", actor);
+  const id = url.slice(7);
+  const [first, second] = await Promise.all([readSized(id, 192), readSized(id, 192)]);
+  assert.equal((await sharp(first!.bytes).metadata()).width, 192);
+  assert.equal(first, second, "asked for twice at once: made once");
+  await first!.save!();
+  assert.deepEqual(sizesOf(id), [192]);
+  const reads = stored.size;
+  assert.ok((await readSized(id, 192))!.bytes.length, "from memory");
+  assert.equal(stored.size, reads);
+});
+
+test("photos kept in the database work without S3, and only photos have sizes", async () => {
+  const key = process.env.S3_BUCKET;
+  delete process.env.S3_BUCKET;
+  const { url, finish } = await saveUpload(await wide(), "wide.webp", "image", actor);
+  await finish();
+  const photo = (await readSized(url.slice(7), 640))!;
+  process.env.S3_BUCKET = key;
+  assert.equal((await sharp(photo.bytes).metadata()).width, 640);
+  assert.equal(stored.size, 0);
+
+  await movePhotos(folder);
+  assert.equal(await readSized((await readPhotoMap())["/video/film.mp4"].slice(7), 640), null, "a film isn't a photo");
+  assert.equal(await readSized("0".repeat(24), 640), null);
+  assert.equal(await readSized("../../secret", 640), null);
 });

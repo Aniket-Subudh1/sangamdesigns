@@ -1,7 +1,7 @@
 "use client";
 
 import { ExternalLink, ImagePlus, Images, Trash2 } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import { useRef, useState } from "react";
 import { addGalleryPhotos, deleteGalleryPhoto, editGalleryPhoto, orderGallery } from "@/app/admin/actions/website";
 import { useSave } from "./AdminRoot";
@@ -77,7 +77,7 @@ export function GalleryManager({ photos, tags }: { photos: Photo[]; tags: string
               >
                 <button type="button" onClick={() => setEditing(p)} className="block w-full text-left">
                   <span className="relative block aspect-square overflow-hidden rounded-xl bg-band">
-                    <Image src={p.src} alt={p.alt} fill sizes="220px" loading={i < 6 ? "eager" : "lazy"} className="pointer-events-none object-cover" />
+                    <Photo src={p.src} alt={p.alt} fill sizes="220px" loading={i < 6 ? "eager" : "lazy"} className="pointer-events-none object-cover" />
                   </span>
                   <span className="mt-1.5 line-clamp-1 text-xs text-ink">{p.alt}</span>
                   <span className="text-xs text-muted">{p.tag}</span>
@@ -110,7 +110,7 @@ export function GalleryManager({ photos, tags }: { photos: Photo[]; tags: string
           {adding.map((p, i) => (
             <div key={p.src} className="flex gap-3">
               <span className="relative size-20 shrink-0 overflow-hidden rounded-xl bg-band">
-                <Image src={p.src} alt="" fill sizes="160px" className="object-cover" />
+                <Photo src={p.src} alt="" fill sizes="160px" className="object-cover" />
               </span>
               <div className="grid flex-1 gap-3">
                 <TextField label="Description" value={p.alt} onChange={(alt) => changeNew(i, { alt })} error={errors[`photos.${i}.alt`]} placeholder="Blue patchwork quilt on a bed" />
@@ -151,7 +151,7 @@ function EditPhoto({ photo, at, count, onClose, onMove }: { photo: Photo; at: nu
     >
       <div className="grid gap-4">
         <span className="relative block aspect-[4/3] overflow-hidden rounded-xl bg-band">
-          <Image src={photo.src} alt="" fill sizes="420px" className="object-contain" />
+          <Photo src={photo.src} alt="" fill sizes="420px" className="object-contain" />
         </span>
         <TextField label="Description" value={alt} onChange={setAlt} error={errors.alt} />
         <TextField label="Group" value={tag} onChange={setTag} error={errors.tag} list="gallery-tags" />

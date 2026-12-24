@@ -9,7 +9,7 @@ import { formatDateTime } from "@/lib/dates";
 import { requireUser } from "@/lib/server/auth";
 import { collections } from "@/lib/server/db";
 import type { StockMoveDoc } from "@/lib/server/docs";
-import { paging, param } from "@/lib/server/lists";
+import { param, readPage } from "@/lib/server/lists";
 
 export const metadata: Metadata = { title: "Stock history" };
 
@@ -24,9 +24,10 @@ export default async function StockHistoryPage({ searchParams }: PageProps<"/adm
   const productId = param(params.product);
   const reason = param(params.reason);
   const filter: Filter<StockMoveDoc> = { ...(productId && { productId }), ...(reason in STOCK_REASON_LABELS && { reason: reason as StockReason }) };
-  const [total, product] = await Promise.all([stockMoves.countDocuments(filter), productId ? products.findOne({ _id: productId }) : null]);
-  const { page, pages, skip } = paging(params.page, total, SIZE);
-  const moves = await stockMoves.find(filter).sort({ at: -1, _id: -1 }).skip(skip).limit(SIZE).toArray();
+  const [{ rows: moves, total, page, pages }, product] = await Promise.all([
+    readPage(params.page, SIZE, stockMoves.countDocuments(filter), (skip) => stockMoves.find(filter).sort({ at: -1, _id: -1 }).skip(skip).limit(SIZE).toArray()),
+    productId ? products.findOne({ _id: productId }) : null,
+  ]);
 
   return (
     <Page>

@@ -88,11 +88,16 @@ export async function startSession(userId: string) {
 }
 
 export async function findSessionUser(token: string): Promise<AdminUser | null> {
-  const { sessions, users } = await collections();
-  const session = await sessions.findOne({ _id: hashToken(token), expiresAt: { $gt: new Date() } });
-  if (!session) return null;
-  const user = await users.findOne({ _id: session.userId, active: true });
-  return user ? toAdminUser(user) : null;
+  /* Runs on every admin page, so the login and the person are read in one question. */
+  const { sessions } = await collections();
+  const [session] = await sessions
+    .aggregate<{ user: UserDoc[] }>([
+      { $match: { _id: hashToken(token), expiresAt: { $gt: new Date() } } },
+      { $lookup: { from: "users", localField: "userId", foreignField: "_id", pipeline: [{ $match: { active: true } }, { $project: { passwordHash: 0 } }], as: "user" } },
+      { $project: { user: 1 } },
+    ])
+    .toArray();
+  return session?.user[0] ? toAdminUser(session.user[0]) : null;
 }
 
 export async function endSession(token: string) {

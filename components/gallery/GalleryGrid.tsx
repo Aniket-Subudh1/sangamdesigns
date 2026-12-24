@@ -1,10 +1,11 @@
 "use client";
 
 import { ZoomIn } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PhotoViewer } from "@/components/ui/PhotoViewer";
-import { EASE, Flip, gsap, MOTION_OK, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { EASE, gsap, MOTION_OK, prefersReducedMotion, ScrollTrigger, useGSAP } from "@/lib/gsap";
+import { Flip } from "@/lib/gsap-flip";
 import { chipClass } from "@/lib/styles";
 import type { GalleryImage } from "@/lib/types";
 
@@ -81,7 +82,7 @@ export function GalleryGrid({ images }: { images: GalleryImage[] }) {
             className="group relative mb-(--grid-gap) block w-full break-inside-avoid overflow-hidden rounded-[18px] bg-canvas"
             aria-label={`Open photo: ${img.alt}`}
           >
-            <Image src={img.src} alt={img.alt} width={700} height={i % 3 === 0 ? 875 : 525} loading={i < 4 || Math.abs(i - visible.length / 2) < 2 ? "eager" : "lazy"} sizes="(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw" className={`w-full object-cover transition-transform duration-700 ease-store group-hover:scale-[1.06] ${i % 3 === 0 ? "aspect-[4/5]" : "aspect-[4/3]"}`} />
+            <Photo src={img.src} alt={img.alt} width={700} height={i % 3 === 0 ? 875 : 525} loading={i < 4 || Math.abs(i - visible.length / 2) < 2 ? "eager" : "lazy"} sizes="(max-width: 767px) 50vw, (max-width: 1279px) 33vw, 25vw" className={`w-full object-cover transition-transform duration-700 ease-store group-hover:scale-[1.06] ${i % 3 === 0 ? "aspect-[4/5]" : "aspect-[4/3]"}`} />
             <span className="absolute inset-0 bg-[linear-gradient(0deg,rgb(0_0_0/0.6),transparent_50%)] opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
             <span className="absolute right-3 bottom-3 left-3 translate-y-2 text-left text-[12px] leading-tight text-white opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">{img.alt}</span>
             <ZoomIn className="absolute top-3 right-3 size-8 scale-75 rounded-full bg-white/90 p-2 text-ink opacity-0 transition-all duration-300 group-hover:scale-100 group-hover:opacity-100" />

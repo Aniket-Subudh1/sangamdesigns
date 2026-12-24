@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { can } from "@/lib/admin/types";
 import { getUser, isSameOrigin } from "@/lib/server/auth";
 import { UserError } from "@/lib/server/errors";
@@ -35,7 +36,9 @@ export async function POST(request: Request) {
   try {
     const body = await readBody(request);
     if (!body) return fail(TOO_BIG, 413);
-    return Response.json(await saveUpload(body, url.searchParams.get("name") ?? "", kind, user));
+    const { finish, ...saved } = await saveUpload(body, url.searchParams.get("name") ?? "", kind, user);
+    after(finish);
+    return Response.json(saved);
   } catch (error) {
     if (error instanceof UserError) return fail(error.message, 400);
     console.error(error);

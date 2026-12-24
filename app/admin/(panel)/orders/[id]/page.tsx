@@ -40,9 +40,8 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
   const user = await requireUser("orders");
   const { id } = await params;
   const { orders } = await collections();
-  const order = await orders.findOne({ _id: id });
+  const [order, origin, site] = await Promise.all([orders.findOne({ _id: id }), siteOrigin(), getSiteSettings()]);
   if (!order) notFound();
-  const [origin, site] = await Promise.all([siteOrigin(), getSiteSettings()]);
   const link = `${origin}/order/${order.token}`;
   const { customer, address } = order;
   const seesMoney = can(user, "money");

@@ -1,6 +1,6 @@
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { Marquee } from "@/components/motion/Marquee";
 import { MagneticButton } from "@/components/motion/MagneticButton";
@@ -48,7 +48,7 @@ export default async function ZeroWastePage() {
             </p>
           </div>
           <div className="relative min-h-[360px] overflow-hidden">
-            <Image src={hero} alt="Crazy-quilt patchwork made from many small scraps" fill preload sizes="(max-width: 1023px) 100vw, 45vw" className="object-cover" />
+            <Photo src={hero} alt="Crazy-quilt patchwork made from many small scraps" fill preload sizes="(max-width: 1023px) 100vw, 45vw" className="object-cover" />
           </div>
         </div>
       </section>
@@ -69,7 +69,7 @@ export default async function ZeroWastePage() {
           {scraps.map((s) => (
             <Link key={s.title} data-reveal-item href={s.href} className="group overflow-hidden rounded-[var(--card-radius)] bg-white">
               <div className="relative aspect-[4/3] overflow-hidden bg-canvas">
-                <Image src={s.image} alt="" fill sizes="(max-width: 767px) 100vw, 33vw" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.06]" />
+                <Photo src={s.image} alt="" fill sizes="(max-width: 767px) 100vw, 33vw" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.06]" />
               </div>
               <div className="flex items-end justify-between gap-4 p-6">
                 <div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, ChevronDown, Search, ShoppingBag, X } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -263,7 +263,7 @@ export function Header({
               {visibleTree.map((node) => (
                 <div key={node.slug} data-mega-col className="flex flex-col">
                   <Link href={`/shop/${node.slug}`} className="group relative mb-3 block aspect-[5/4] overflow-hidden rounded-[12px] bg-canvas">
-                    {node.image ? <Image src={node.image} alt="" fill sizes="220px" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.06]" /> : null}
+                    {node.image ? <Photo src={node.image} alt="" fill sizes="220px" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.06]" /> : null}
                     <span className="absolute inset-0 bg-[linear-gradient(0deg,rgb(0_0_0/0.55),transparent_60%)]" />
                     <span className="absolute bottom-2.5 left-3 font-display text-[15px] font-medium tracking-[0.06em] text-white uppercase">{node.name}</span>
                     <span className="absolute top-2.5 right-2.5 rounded-full bg-white/90 px-2 py-0.5 font-sans text-[11px] font-semibold tabular-nums">{node.productCount}</span>

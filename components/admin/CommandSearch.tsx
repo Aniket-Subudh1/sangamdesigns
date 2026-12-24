@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { type Access, type AdminUser, can } from "@/lib/admin/types";
 import type { SearchHit } from "@/lib/server/search";
 import { Dialog, Spinner } from "./Dialog";
+import { startMoving } from "./moving";
 import { cn, Thumb } from "./ui";
 
 const ACTIONS: { title: string; href: string; icon: LucideIcon; access: Access; words: string }[] = [
@@ -62,6 +63,7 @@ function Panel({ onClose, user }: { onClose: () => void; user: AdminUser }) {
   const current = Math.min(at, Math.max(0, rows.length - 1));
   const go = (href: string) => {
     onClose();
+    startMoving(href);
     router.push(href);
   };
 

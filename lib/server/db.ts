@@ -29,10 +29,18 @@ export function isDbConfigured() {
   return Boolean(process.env.MONGODB_URI);
 }
 
+/**
+ * Opening a connection takes about 300 ms, so a server that stays running keeps
+ * enough ready for one page. On Vercel many short-lived copies run side by side,
+ * and each would hold its own, so there connections open only when needed. The
+ * same goes for a build, which reads the shop from several processes at once.
+ */
+const READY_CONNECTIONS = process.env.VERCEL || process.env.NEXT_PHASE === "phase-production-build" ? 0 : 8;
+
 export function getClient() {
   const uri = process.env.MONGODB_URI;
   if (!uri) throw new Error("MONGODB_URI is not set.");
-  cached.__sangamMongo ??= new MongoClient(uri, { appName: "sangamdesigns", maxPoolSize: 10, serverSelectionTimeoutMS: 10_000 })
+  cached.__sangamMongo ??= new MongoClient(uri, { appName: "sangamdesigns", minPoolSize: READY_CONNECTIONS, maxPoolSize: 10, serverSelectionTimeoutMS: 10_000, socketTimeoutMS: 30_000 })
     .connect()
     .catch((error) => {
       cached.__sangamMongo = undefined;

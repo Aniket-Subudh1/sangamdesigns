@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { Reveal } from "@/components/motion/Reveal";
 import { SplitReveal } from "@/components/motion/SplitReveal";
@@ -29,7 +29,7 @@ export function CategoryExplore({ tree }: { tree: CategoryNode[] }) {
             className="group relative aspect-[3/4] overflow-hidden rounded-[var(--card-radius)] bg-canvas transition-transform duration-300 ease-store before:absolute before:inset-0 before:z-[1] before:bg-[linear-gradient(0deg,rgb(0_0_0/0.72),transparent_58%)] before:content-[''] hover:-translate-y-1"
           >
             {node.image ? (
-              <Image src={node.image} alt={`${node.name} by Sangam Designs`} fill sizes="(max-width: 1023px) 50vw, 25vw" className="object-cover transition-transform duration-[750ms] ease-store group-hover:scale-[1.06]" />
+              <Photo src={node.image} alt={`${node.name} by Sangam Designs`} fill sizes="(max-width: 1023px) 50vw, 25vw" className="object-cover transition-transform duration-[750ms] ease-store group-hover:scale-[1.06]" />
             ) : (
               <PatchworkPlaceholder seed={node.slug} colors={[swatch("aqua"), swatch("pink"), swatch("olive")]} label="" />
             )}

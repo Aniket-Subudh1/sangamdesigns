@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import type { Swatch } from "@/lib/types";
 import { PatchworkPlaceholder } from "./PatchworkPlaceholder";
 
@@ -22,5 +22,5 @@ export function ProductImage({
   placeholderLabel?: string;
 }) {
   if (!src) return <PatchworkPlaceholder seed={seed} colors={colors} label={placeholderLabel} />;
-  return <Image src={src} alt={alt} fill sizes={sizes} preload={priority} className={className} />;
+  return <Photo src={src} alt={alt} fill sizes={sizes} preload={priority} className={className} />;
 }

@@ -8,7 +8,7 @@ import { formatDateTime } from "@/lib/dates";
 import { formatPrice } from "@/lib/format";
 import { requireUser } from "@/lib/server/auth";
 import { collections } from "@/lib/server/db";
-import { paging } from "@/lib/server/lists";
+import { countTabs, readPage } from "@/lib/server/lists";
 import { ORDER_TABS, orderFilter, orderTab } from "@/lib/server/order-list";
 
 export const metadata: Metadata = { title: "Orders" };
@@ -24,15 +24,20 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const { orders } = await collections();
   const base = orderFilter(params);
   const tab = orderTab(params);
-  const counts = await Promise.all(ORDER_TABS.map((t) => orders.countDocuments({ $and: [base, t.filter] })));
-  const total = counts[ORDER_TABS.indexOf(tab)];
-  const { page, pages, skip } = paging(params.page, total, SIZE);
-  const docs = await orders
-    .find({ $and: [base, tab.filter] })
-    .sort({ placedAt: -1, _id: -1 })
-    .skip(skip)
-    .limit(SIZE)
-    .toArray();
+  const counting = countTabs(orders, base, ORDER_TABS);
+  const { rows: docs, total, page, pages } = await readPage(
+    params.page,
+    SIZE,
+    counting.then((n) => n[ORDER_TABS.indexOf(tab)]),
+    (skip) =>
+      orders
+        .find({ $and: [base, tab.filter] })
+        .sort({ placedAt: -1, _id: -1 })
+        .skip(skip)
+        .limit(SIZE)
+        .toArray(),
+  );
+  const counts = await counting;
   const filtered = Object.keys(base).length > 0 || tab.key !== "";
   const query = new URLSearchParams(Object.entries(params).flatMap(([k, v]) => (typeof v === "string" && k !== "page" ? [[k, v]] : []))).toString();
 

@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Reveal } from "@/components/motion/Reveal";
@@ -14,7 +14,7 @@ function PieceColumn({ pieces }: { pieces: FilmPiece[] }) {
     <div data-reveal-item className="hidden gap-(--grid-gap) lg:grid lg:grid-rows-2">
       {pieces.map((piece, i) => (
         <Link key={`${i}-${piece.href}`} href={piece.href} className="group relative overflow-hidden rounded-[var(--card-radius)] bg-canvas text-white after:absolute after:inset-0 after:bg-[linear-gradient(0deg,rgb(0_0_0/0.6),transparent_55%)]">
-          <Image src={piece.src} alt="" fill sizes="30vw" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.06]" />
+          <Photo src={piece.src} alt="" fill sizes="30vw" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.06]" />
           <span className="absolute right-4 bottom-4 left-4 z-[1] line-clamp-3 font-display text-[clamp(14px,1.2vw,18px)] leading-[1.12] font-medium tracking-[0.01em] uppercase">{piece.title}</span>
         </Link>
       ))}
@@ -73,7 +73,7 @@ export function BrandFilm({ video, still, pieces }: { video: string; still: stri
             className="absolute inset-0 size-full object-cover"
             onPlaying={() => setStarted(true)}
           />
-          <Image src={still} alt="" fill sizes="(max-width: 1023px) 100vw, min(66vw, 1000px)" className={`object-cover ${stillClass}`} />
+          <Photo src={still} alt="" fill sizes="(max-width: 1023px) 100vw, min(66vw, 1000px)" className={`object-cover ${stillClass}`} />
         </div>
         {pieces.length ? <PieceColumn pieces={pieces.slice(2, 4)} /> : null}
       </Reveal>

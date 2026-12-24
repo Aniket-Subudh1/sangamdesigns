@@ -1,5 +1,5 @@
 import "server-only";
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 /*
  * Photos and videos live in S3 (or any S3-compatible store, such as Cloudflare
@@ -13,6 +13,9 @@ import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } fro
  */
 
 const KEY_PREFIX = "sangamdesigns/media/";
+
+/** Where a file is kept: "<id>" for an original, "<id>/<width>" for a smaller size. */
+export const mediaKey = (name: string) => `${KEY_PREFIX}${name}`;
 
 /** First and last byte wanted, both included. */
 export type ByteRange = { start: number; end: number };
@@ -39,9 +42,9 @@ function getS3() {
   return cached;
 }
 
-export async function putObject(id: string, type: string, bytes: Uint8Array) {
+export async function putObject(name: string, type: string, bytes: Uint8Array) {
   const { client, bucket } = getS3();
-  const key = `${KEY_PREFIX}${id}`;
+  const key = mediaKey(name);
   await client.send(
     new PutObjectCommand({
       Bucket: bucket,
@@ -61,6 +64,19 @@ async function open(key: string, range?: ByteRange) {
   const result = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key, ...(range && { Range: `bytes=${range.start}-${range.end}` }) }));
   if (!result.Body) throw new Error("Empty file in S3.");
   return result.Body;
+}
+
+export async function hasObject(key: string) {
+  const { client, bucket } = getS3();
+  try {
+    await client.send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+    return true;
+  } catch (error) {
+    /* A key without permission to list files gets "not allowed" for ones that don't exist. */
+    const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    if (status === 404 || status === 403) return false;
+    throw error;
+  }
 }
 
 export async function getObject(key: string) {

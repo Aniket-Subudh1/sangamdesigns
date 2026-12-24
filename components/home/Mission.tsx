@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import { Reveal } from "@/components/motion/Reveal";
 import { SplitReveal } from "@/components/motion/SplitReveal";
 import { contentClass, kickerClass } from "@/lib/styles";
@@ -21,13 +21,13 @@ export function Mission({ content, photos: [left, middle, right] }: { content: H
         </div>
         <div className="relative mx-auto h-[clamp(280px,34vw,510px)] max-w-[880px] max-[767px]:h-[280px]">
           <Reveal className={`${fanClass} left-[3%] h-[68%] w-[42%] max-[767px]:left-0 max-[767px]:h-[64%] max-[767px]:w-[53%]`}>
-            <Image src={left} alt="Red butterfly appliqué detail" fill sizes="45vw" className="object-cover" />
+            <Photo src={left} alt="Red butterfly appliqué detail" fill sizes="45vw" className="object-cover" />
           </Reveal>
           <Reveal delay={0.08} className={`${fanClass} left-[29%] z-[2] h-[86%] w-[45%] max-[767px]:left-[23%] max-[767px]:h-[82%] max-[767px]:w-[55%]`}>
-            <Image src={middle} alt="Fans of Love quilt detail" fill sizes="50vw" className="object-cover" />
+            <Photo src={middle} alt="Fans of Love quilt detail" fill sizes="50vw" className="object-cover" />
           </Reveal>
           <Reveal delay={0.16} className={`${fanClass} right-[3%] h-[68%] w-[42%] max-[767px]:right-0 max-[767px]:h-[64%] max-[767px]:w-[53%]`}>
-            <Image src={right} alt="Purple diyas on mehendi bedspread detail" fill sizes="45vw" className="object-cover" />
+            <Photo src={right} alt="Purple diyas on mehendi bedspread detail" fill sizes="45vw" className="object-cover" />
           </Reveal>
         </div>
         <Reveal className="mx-auto mt-10 mb-[clamp(42px,5vw,68px)] flex max-w-[720px] flex-col items-center gap-3 text-center">

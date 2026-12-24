@@ -10,7 +10,7 @@ import { formatPrice } from "@/lib/format";
 import { requireUser } from "@/lib/server/auth";
 import { collections } from "@/lib/server/db";
 import type { Payment } from "@/lib/server/docs";
-import { paging, param } from "@/lib/server/lists";
+import { param, readPage } from "@/lib/server/lists";
 import { PERIODS, readPeriod } from "@/lib/server/periods";
 
 export const metadata: Metadata = { title: "Payments" };
@@ -28,12 +28,17 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/m
   const { orders } = await collections();
   const match = { "payments.at": { $gte: istStart(period.from), $lt: istStart(addDays(period.to, 1)) }, ...(method && { "payments.method": method }) };
   const pipeline = [{ $match: match }, { $unwind: "$payments" }, { $match: match }];
-  const totals = await orders.aggregate<{ n: number; amount: number }>([...pipeline, { $group: { _id: null, n: { $sum: 1 }, amount: { $sum: "$payments.amount" } } }]).next();
-  const total = totals?.n ?? 0;
-  const { page, pages, skip } = paging(params.page, total, SIZE);
-  const rows = await orders
-    .aggregate<Row>([...pipeline, { $sort: { "payments.at": -1, "payments.id": -1 } }, { $skip: skip }, { $limit: SIZE }, { $project: { number: 1, name: "$customer.name", payment: "$payments" } }])
-    .toArray();
+  const adding = orders.aggregate<{ n: number; amount: number }>([...pipeline, { $group: { _id: null, n: { $sum: 1 }, amount: { $sum: "$payments.amount" } } }]).next();
+  const { rows, total, page, pages } = await readPage(
+    params.page,
+    SIZE,
+    adding.then((t) => t?.n ?? 0),
+    (skip) =>
+      orders
+        .aggregate<Row>([...pipeline, { $sort: { "payments.at": -1, "payments.id": -1 } }, { $skip: skip }, { $limit: SIZE }, { $project: { number: 1, name: "$customer.name", payment: "$payments" } }])
+        .toArray(),
+  );
+  const totals = await adding;
   const seesOrders = can(user, "orders");
 
   return (

@@ -30,9 +30,10 @@ import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/admin/actions/account";
 import { type Access, type AdminUser, can } from "@/lib/admin/types";
-import { rememberChoice, type Theme, useAdmin } from "./AdminRoot";
+import { rememberChoice, SAVED_EVENT, type Theme, useAdmin } from "./AdminRoot";
 import { CommandSearch } from "./CommandSearch";
 import { Dialog } from "./Dialog";
+import { useMoving, useMovingWatch } from "./moving";
 import { Avatar, buttonClass, cn } from "./ui";
 
 type BadgeKey = "orders" | "enquiries" | "stock";
@@ -61,10 +62,9 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Counts for the menu, checked every minute while the tab is open. New website orders also show a message. */
+/** Counts for the menu, checked every minute while the tab is open and after each save. New website orders also show a message. */
 function useBadges(initial: Badges) {
   const { notify } = useAdmin();
-  const pathname = usePathname();
   const [badges, setBadges] = useState(initial);
   const lastOrder = useRef(initial.latest?.id ?? null);
   useEffect(() => {
@@ -85,15 +85,16 @@ function useBadges(initial: Badges) {
         /* Offline: the next check will catch up. */
       }
     };
-    void check();
     const timer = window.setInterval(check, 60_000);
     document.addEventListener("visibilitychange", check);
+    window.addEventListener(SAVED_EVENT, check);
     return () => {
       live = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", check);
+      window.removeEventListener(SAVED_EVENT, check);
     };
-  }, [notify, pathname]);
+  }, [notify]);
   return badges;
 }
 
@@ -178,7 +179,11 @@ function AccountMenu({ user }: { user: AdminUser }) {
  * larger screens, and a rounded menu at the bottom of the screen on phones.
  */
 export function Shell({ user, badges: initial, collapsed: startCollapsed, children }: { user: AdminUser; badges: Badges; collapsed: boolean; children: ReactNode }) {
-  const pathname = usePathname();
+  useMovingWatch();
+  const moving = useMoving();
+  const here = usePathname();
+  /* The menu follows the click, not the page that's still on its way. */
+  const pathname = moving?.pathname ?? here;
   const badges = useBadges(initial);
   const [collapsed, setCollapsed] = useState(startCollapsed);
   const [searching, setSearching] = useState(false);
@@ -212,6 +217,7 @@ export function Shell({ user, badges: initial, collapsed: startCollapsed, childr
       <a href="#content" className="sr-only z-50 rounded-lg bg-ink px-3 py-2 text-sm text-card focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
         Skip to content
       </a>
+      {moving ? <span data-pending className="admin-progress" aria-hidden="true" /> : null}
       <header className="sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-card px-3 md:static md:shrink-0 md:gap-3 md:rounded-2xl md:border md:px-4 md:shadow-card">
         <button
           type="button"
@@ -262,7 +268,7 @@ export function Shell({ user, badges: initial, collapsed: startCollapsed, childr
             </>
           ) : null}
         </nav>
-        <main id="content" tabIndex={-1} className="min-h-0 min-w-0 flex-1 outline-none md:overflow-y-auto">
+        <main id="content" tabIndex={-1} aria-busy={moving ? true : undefined} className="min-h-0 min-w-0 flex-1 outline-none md:overflow-y-auto">
           {children}
         </main>
       </div>

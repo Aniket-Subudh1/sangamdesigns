@@ -183,10 +183,11 @@ test("reports leave out cancelled orders and keep money by date", async () => {
   await changeStatus(dropped._id, "cancelled", {}, actor);
   await createOrder({ ...base, placedAt: new Date(Date.now() - 70 * 86_400_000), items: [line(p._id)] }, actor);
   await recordPayment(kept._id, { amount: -100, method: "upi", reference: "", note: "" }, actor);
-  const report = await reports.salesReport(range);
+  const report = reports.salesReport(await reports.salesIn(range), new Map());
   assert.deepEqual([report.orders, report.sales, report.margin.profit], [1, 2000, 1200]);
   assert.deepEqual(await reports.moneyIn(range), { received: 500, refunded: 100, net: 400 });
-  const series = await reports.salesSeries({ from: addDays(today, -6), to: today });
+  const week = { from: addDays(today, -6), to: today };
+  const series = reports.salesByDay(await reports.salesIn(week), week);
   assert.equal(series.points.length, 7);
   assert.equal(series.points.at(-1)!.value, 2000);
 });

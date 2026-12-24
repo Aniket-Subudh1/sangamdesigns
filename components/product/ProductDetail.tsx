@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowLeft, Check, Hand, MessageCircle, Minus, Plus, RotateCcw, Ruler, ShoppingBag, ZoomIn } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { type PointerEvent, useRef, useState } from "react";
 import { MagneticButton } from "@/components/motion/MagneticButton";
@@ -42,7 +42,7 @@ function ZoomImage({ src, alt, index }: { src: string; alt: string; index: numbe
   };
   return (
     <div ref={ref} className="absolute inset-0" onPointerMove={move} onPointerLeave={leave}>
-      <Image src={src} alt={alt} fill loading={index < 3 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : undefined} sizes="(max-width: 640px) 82vw, (max-width: 1024px) 50vw, 32vw" className="object-cover" />
+      <Photo src={src} alt={alt} fill loading={index < 3 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : undefined} sizes="(max-width: 640px) 82vw, (max-width: 1024px) 50vw, 32vw" className="object-cover" />
     </div>
   );
 }
@@ -191,7 +191,7 @@ export function ProductDetail({
                         title={`${s.variantLabel}${s.status === "sold" ? " (sold)" : ""}`}
                         className="group relative block size-11 overflow-hidden rounded-[10px] bg-canvas"
                       >
-                        {s.images[0] ? <Image src={s.images[0]} alt={s.variantLabel ?? s.name} fill sizes="44px" className="object-cover" /> : <span className="absolute inset-0" style={{ background: s.colors[0]?.value }} />}
+                        {s.images[0] ? <Photo src={s.images[0]} alt={s.variantLabel ?? s.name} fill sizes="44px" className="object-cover" /> : <span className="absolute inset-0" style={{ background: s.colors[0]?.value }} />}
                         {s.status === "sold" ? <span className="absolute inset-0 grid place-items-center bg-white/55 font-display text-[11px] tracking-[0.06em] uppercase">Sold</span> : null}
                         <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full truncate bg-ink/85 px-0.5 py-0.5 text-center text-[11px] text-white transition-transform duration-300 group-hover:translate-y-0">{s.variantLabel}</span>
                       </Link>

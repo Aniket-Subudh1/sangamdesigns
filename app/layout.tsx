@@ -6,7 +6,8 @@ import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const oswald = Oswald({ variable: "--font-oswald", subsets: ["latin"] });
-const script = Dancing_Script({ variable: "--font-script", subsets: ["latin"], weight: ["500", "600"] });
+/* Used for a few words only, so it waits until the main photo is on its way. */
+const script = Dancing_Script({ variable: "--font-script", subsets: ["latin"], weight: ["500", "600"], preload: false });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

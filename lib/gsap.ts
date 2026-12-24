@@ -3,12 +3,11 @@
 import { useGSAP } from "@gsap/react";
 import gsap from "gsap";
 import { DrawSVGPlugin } from "gsap/DrawSVGPlugin";
-import { Flip } from "gsap/Flip";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { SplitText } from "gsap/SplitText";
 
 if (typeof window !== "undefined") {
-  gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, Flip, DrawSVGPlugin);
+  gsap.registerPlugin(useGSAP, ScrollTrigger, SplitText, DrawSVGPlugin);
   gsap.defaults({ ease: "expo.out", duration: 0.8 });
 }
 
@@ -24,4 +23,4 @@ export function prefersReducedMotion() {
   );
 }
 
-export { DrawSVGPlugin, Flip, gsap, ScrollTrigger, SplitText, useGSAP };
+export { DrawSVGPlugin, gsap, ScrollTrigger, SplitText, useGSAP };

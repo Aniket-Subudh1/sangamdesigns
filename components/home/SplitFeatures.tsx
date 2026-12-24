@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import Image from "next/image";
+import { Photo } from "@/components/ui/Photo";
 import Link from "next/link";
 import { Parallax } from "@/components/motion/Parallax";
 import { Reveal } from "@/components/motion/Reveal";
@@ -26,7 +26,7 @@ export function SplitFeatures({ cards: [first, second] }: { cards: FeatureCard[]
         </div>
         <div className="relative min-h-[420px] overflow-hidden">
           <Parallax amount={10}>
-            <Image src={first.image} alt={first.title} fill sizes="(max-width: 1023px) 100vw, 50vw" className="object-cover transition-transform duration-[900ms] ease-store group-hover:scale-[1.04]" />
+            <Photo src={first.image} alt={first.title} fill sizes="(max-width: 1023px) 100vw, 50vw" className="object-cover transition-transform duration-[900ms] ease-store group-hover:scale-[1.04]" />
           </Parallax>
         </div>
       </Reveal>
@@ -34,7 +34,7 @@ export function SplitFeatures({ cards: [first, second] }: { cards: FeatureCard[]
       <Reveal as="article" delay={0.08} className="group grid min-h-0 overflow-hidden rounded-[var(--card-radius)] bg-mist">
         <div className="relative min-h-[420px] overflow-hidden">
           <Parallax amount={10}>
-            <Image src={second.image} alt={second.title} fill sizes="(max-width: 1023px) 100vw, 50vw" className="object-cover transition-transform duration-[900ms] ease-store group-hover:scale-[1.04]" />
+            <Photo src={second.image} alt={second.title} fill sizes="(max-width: 1023px) 100vw, 50vw" className="object-cover transition-transform duration-[900ms] ease-store group-hover:scale-[1.04]" />
           </Parallax>
         </div>
         <div className="flex min-h-[320px] flex-col items-start justify-center p-[clamp(28px,4vw,58px)]">

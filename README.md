@@ -16,11 +16,20 @@ The shop and its admin panel (`/admin`), on Next.js and MongoDB.
 
 2. `npm run db:import` copies the products, categories and gallery in `data/` into an empty database. It never overwrites anything.
 3. `npm run admin:create` makes the owner login.
-4. `npm run dev`, then open http://localhost:3000/admin.
+4. `npm run shop`, then open http://localhost:3000/admin.
+
+## Running it
+
+- `npm run shop` is for everyday use. It builds the finished version, which takes a few seconds, then runs it. Pages open much faster than with `npm run dev`.
+- `npm run dev` is for changing the code. Changes show at once, but the first visit to each page is slow.
+
+`vercel.json` runs the live site in Mumbai (`bom1`). Keep it in the same region as the database and the bucket: every page asks the database something, so distance slows down everything.
 
 ## Moving the photos to S3
 
 `npm run photos:move` copies everything in `public/products`, `public/gallery` and `public/video` to the bucket, checks each copy, then points the shop at them. It is safe to run again. `npm run photos:move -- --undo` goes back to the files in `public/`, so keep them.
+
+Then run `npm run photos:sizes`. It stores each photo in the smaller sizes the pages use (listed in `lib/photo-sizes.ts`), so the server doesn't have to shrink them for every visitor. New uploads get their sizes by themselves, and a missing size is made the first time someone needs it. It is safe to run again; run it after changing the list of sizes.
 
 Without `MONGODB_URI` the shop still runs, using the files in `data/`, and orders go by email or Instagram.
 
