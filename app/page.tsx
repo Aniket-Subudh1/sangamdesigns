@@ -1,3 +1,4 @@
+import { BrandFilm, type FilmPiece } from "@/components/home/BrandFilm";
 import { CategoryExplore } from "@/components/home/CategoryExplore";
 import { Hero } from "@/components/home/Hero";
 import { InstagramBand } from "@/components/home/InstagramBand";
@@ -15,6 +16,14 @@ import { getCategoryTree, getFeaturedProducts, getPatterns, getProduct, getSearc
 import { kickerClass, sectionClass, sectionTitleClass, textLinkCtaClass, textLinkLabelClass } from "@/lib/styles";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
+
+/* Flank the logo film, in its butterfly colours: orange and blue left, pink and yellow right. */
+const filmPicks: { slug: string; image: number }[] = [
+  { slug: "mustard-and-orange-flowers-with-jaipur-prints-be32", image: 1 },
+  { slug: "blue-fish-table-mats-tm1", image: 0 },
+  { slug: "pink-log-cabin-be27", image: 1 },
+  { slug: "sunflower-fields-yellow-jaipuri-squares-qu8", image: 1 },
+];
 
 const studioPicks: { slug: string; caption: string }[] = [
   { slug: "fans-of-love-fans-on-red-squares-qu10", caption: "Quilt" },
@@ -42,6 +51,11 @@ export default async function Home() {
     p && p.images.length ? [{ src: p.images[1] ?? p.images[0], title: p.name, caption: `${p.skus[0]} · ${studioPicks[i].caption}`, href: `/product/${p.slug}` }] : [],
   );
 
+  const filmProducts = await Promise.all(filmPicks.map((f) => getProduct(f.slug)));
+  const filmPieces: FilmPiece[] = filmProducts.flatMap((p, i) =>
+    p && p.images.length ? [{ src: p.images[filmPicks[i].image] ?? p.images[0], title: p.name, href: `/product/${p.slug}` }] : [],
+  );
+
   const heroProduct = await getProduct("fans-of-love-fans-on-red-squares-qu10");
   const feature = heroProduct
     ? { href: `/product/${heroProduct.slug}`, image: heroProduct.images[0], name: heroProduct.name, label: "Signature quilt" }
@@ -60,6 +74,8 @@ export default async function Home() {
         className="border-y border-line bg-white py-4 text-ink"
         items={["Patchwork", "Appliqué", "Ajrakh", "Kalamkari", "Sambalpuri", "Madhubani", "Jaipur prints", "Crochet", "Log cabin", "Upcycled"]}
       />
+
+      <BrandFilm pieces={filmPieces} />
 
       <section className={sectionClass} id="favourites">
         <div className="mb-8 flex items-end justify-between gap-6">
