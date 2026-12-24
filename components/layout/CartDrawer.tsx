@@ -5,17 +5,19 @@ import Link from "next/link";
 import { useRef } from "react";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 import { ProductImage } from "@/components/ui/ProductImage";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, pieces } from "@/lib/format";
 import { EASE, gsap, useGSAP } from "@/lib/gsap";
 import { useScrollLock } from "@/lib/lenis";
 import { useStore } from "@/lib/store";
 import { canvasCloseClass, inkCtaClass } from "@/lib/styles";
+import { useDialog } from "@/lib/use-dialog";
 
 export function CartDrawer() {
   const { cart, isCartOpen, setCartOpen, removeFromCart, updateQuantity, subtotal, cartCount } = useStore();
   const panelRef = useRef<HTMLElement>(null);
   const overlayRef = useRef<HTMLButtonElement>(null);
   useScrollLock(isCartOpen);
+  useDialog(panelRef, isCartOpen, () => setCartOpen(false));
 
   useGSAP(
     () => {
@@ -24,11 +26,14 @@ export function CartDrawer() {
       if (!panel || !overlay) return;
       if (isCartOpen) {
         gsap.to(overlay, { autoAlpha: 1, duration: 0.3 });
+        gsap.set(panel, { visibility: "visible" });
         gsap.to(panel, { x: 0, xPercent: 0, duration: 0.65, ease: EASE });
-        gsap.fromTo(panel.querySelectorAll("[data-line]"), { x: 40, autoAlpha: 0 }, { x: 0, autoAlpha: 1, stagger: 0.05, delay: 0.15, duration: 0.6, ease: EASE });
+        const lines = panel.querySelectorAll("[data-line]");
+        if (lines.length) gsap.fromTo(lines, { x: 40, autoAlpha: 0 }, { x: 0, autoAlpha: 1, stagger: 0.05, delay: 0.15, duration: 0.6, ease: EASE });
       } else {
         gsap.to(overlay, { autoAlpha: 0, duration: 0.3 });
-        gsap.to(panel, { x: 0, xPercent: 104, duration: 0.45, ease: "power3.in" });
+        /* Fully hidden when closed; its shadow used to show along the edge of the page. */
+        gsap.to(panel, { x: 0, xPercent: 104, duration: 0.45, ease: "power3.in", onComplete: () => { gsap.set(panel, { visibility: "hidden" }); } });
       }
     },
     { dependencies: [isCartOpen] },
@@ -46,19 +51,21 @@ export function CartDrawer() {
         className="invisible fixed inset-0 z-[89] border-0 bg-black/40 opacity-0 backdrop-blur-[2px]"
         onClick={() => setCartOpen(false)}
         aria-label="Close bag"
-        tabIndex={isCartOpen ? 0 : -1}
+        tabIndex={-1}
       />
       <aside
         ref={panelRef}
         className="fixed top-3 right-3 z-[90] flex h-[calc(100dvh-24px)] w-[min(440px,calc(100%-24px))] flex-col overflow-hidden rounded-[26px] bg-paper-warm text-charcoal shadow-[-20px_0_60px_rgb(0_0_0/0.18)]"
-        style={{ transform: "translateX(104%)" }}
+        style={{ transform: "translateX(104%)", visibility: "hidden" }}
+        role="dialog"
+        aria-modal={isCartOpen}
         aria-hidden={!isCartOpen}
         aria-label="Shopping bag"
         data-lenis-prevent
       >
         <div className="flex items-start justify-between border-b border-line bg-white p-7 max-[380px]:px-5">
           <div>
-            <p className="m-0 mb-1 font-display text-[10px] tracking-[0.16em] text-muted uppercase">Your selection · {cartCount} {cartCount === 1 ? "piece" : "pieces"}</p>
+            <p className="m-0 mb-1 font-display text-[11px] tracking-[0.16em] text-muted uppercase">Your selection · {pieces(cartCount)}</p>
             <h2 className="m-0 font-display text-[36px] leading-none font-medium tracking-[0.01em] uppercase">Your bag</h2>
           </div>
           <button className={canvasCloseClass} onClick={() => setCartOpen(false)} aria-label="Close bag" tabIndex={isCartOpen ? 0 : -1}>
@@ -74,24 +81,24 @@ export function CartDrawer() {
                   <ProductImage src={line.image} alt={line.name} seed={line.slug} colors={[]} sizes="88px" placeholderLabel="" />
                 </Link>
                 <div className="min-w-0">
-                  <p className="m-0 font-display text-[9px] tracking-[0.14em] text-muted uppercase">{line.sku} · {line.categoryName}</p>
-                  <h3 className="mt-1 mb-1 font-display text-[15px] leading-[1.1] font-medium tracking-[0.02em] uppercase">{line.name}</h3>
+                  <p className="m-0 font-display text-[11px] tracking-[0.14em] text-muted uppercase">{line.sku} · {line.categoryName}</p>
+                  <h3 className="mt-1 mb-1 font-display text-[15px] leading-[1.1] font-medium tracking-[0.02em] wrap-anywhere uppercase">{line.name}</h3>
                   <p className="mb-3 text-[12px] font-semibold tabular-nums">{formatPrice(line.price)}</p>
-                  <div className="flex items-center justify-between">
-                    <div className="inline-grid grid-cols-[30px_30px_30px] items-center overflow-hidden rounded-full border border-line bg-white">
-                      <button className="grid h-7 place-items-center hover:bg-paper-warm" onClick={() => updateQuantity(line.slug, -1)} aria-label={`Decrease ${line.name}`} tabIndex={isCartOpen ? 0 : -1}>
-                        <Minus size={11} />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="inline-grid grid-cols-[40px_28px_40px] items-center overflow-hidden rounded-full border border-line bg-white">
+                      <button className="grid h-10 place-items-center hover:bg-paper-warm" onClick={() => updateQuantity(line.slug, -1)} aria-label={`Decrease ${line.name}`} tabIndex={isCartOpen ? 0 : -1}>
+                        <Minus size={13} />
                       </button>
-                      <span key={line.quantity} className="text-center font-sans text-[11px] font-medium tabular-nums">{line.quantity}</span>
-                      <button className="grid h-7 place-items-center hover:bg-paper-warm disabled:opacity-30" onClick={() => updateQuantity(line.slug, 1)} disabled={line.quantity >= line.stock} aria-label={`Increase ${line.name}`} tabIndex={isCartOpen ? 0 : -1}>
-                        <Plus size={11} />
+                      <span key={line.quantity} className="text-center font-sans text-[12px] font-medium tabular-nums" aria-label={`Quantity ${line.quantity}`}>{line.quantity}</span>
+                      <button className="grid h-10 place-items-center hover:bg-paper-warm disabled:opacity-30" onClick={() => updateQuantity(line.slug, 1)} disabled={line.quantity >= line.stock} aria-label={`Increase ${line.name}`} tabIndex={isCartOpen ? 0 : -1}>
+                        <Plus size={13} />
                       </button>
                     </div>
-                    <button className="text-[10px] text-muted underline underline-offset-2 hover:text-stitch" onClick={(e) => remove(line.slug, e.currentTarget.closest("article"))} tabIndex={isCartOpen ? 0 : -1}>
+                    <button className="-mr-2 h-10 px-2 text-[12px] text-muted underline underline-offset-2 hover:text-stitch-deep" onClick={(e) => remove(line.slug, e.currentTarget.closest("article"))} tabIndex={isCartOpen ? 0 : -1}>
                       Remove
                     </button>
                   </div>
-                  {line.stock > 1 ? <p className="mt-2 text-[10px] text-muted">{line.stock} available</p> : null}
+                  {line.stock > 1 ? <p className="mt-2 text-[11px] text-muted">{line.stock} available</p> : null}
                 </div>
               </article>
             ))
@@ -119,7 +126,7 @@ export function CartDrawer() {
                 Checkout <ArrowRight size={15} />
               </Link>
             </MagneticButton>
-            <small className="mt-2 block text-center text-[10px] text-muted">Shipping is calculated at checkout.</small>
+            <small className="mt-2 block text-center text-[11px] text-muted">Shipping is added when we confirm your order.</small>
           </div>
         ) : null}
       </aside>

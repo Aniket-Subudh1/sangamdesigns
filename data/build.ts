@@ -44,6 +44,9 @@ function titleCase(word: string) {
   return word.replace(/(^|[\s-])([a-z])/g, (_, a, b) => a + b.toUpperCase());
 }
 
+/** Colour names the admin panel offers, in display order. */
+export const COLOR_NAMES = Object.keys(COLOR_VALUES).map(titleCase);
+
 export function swatch(name: string): Swatch {
   const key = name.toLowerCase();
   return { name: titleCase(key), value: COLOR_VALUES[key] ?? "#cccccc" };
@@ -97,8 +100,11 @@ export function photos(key: string): string[] {
   return Array.from({ length: count }, (_, i) => `/products/${key}/${i + 1}.webp`);
 }
 
+/** A product as written in the seed files, before category names are attached. */
+export type SeedProduct = Omit<Product, "categoryName" | "rootCategory">;
+
 type Seed = Omit<
-  Product,
+  SeedProduct,
   "slug" | "patterns" | "colors" | "images" | "description" | "descriptionSource" | "stock" | "status"
 > & {
   /** Folder under public/products. Defaults to the first SKU, lower-cased. */
@@ -134,7 +140,7 @@ function notebookDescription(seed: Seed, colors: Swatch[]) {
   return parts.join(" ");
 }
 
-export function product(seed: Seed): Product {
+export function product(seed: Seed): SeedProduct {
   const colors = seed.colors ? seed.colors.map(swatch) : colorsFromName(seed.name);
   const key = seed.photoKey ?? seed.skus[0].toLowerCase();
   const { photoKey: _p, noun: _n, ...rest } = seed;

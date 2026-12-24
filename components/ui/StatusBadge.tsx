@@ -13,7 +13,7 @@ export function StatusBadge({
   let tone = "bg-ink text-white";
   if (product.status === "sold") {
     label = "Sold";
-    tone = "bg-stitch text-white";
+    tone = "bg-stitch-deep text-white";
   } else if (product.price === null) {
     label = "On request";
     tone = "bg-white/92 text-accent";
@@ -27,7 +27,7 @@ export function StatusBadge({
   if (!label) return null;
   return (
     <span
-      className={`pointer-events-none inline-flex rounded-full px-3 py-1.5 font-display text-[9px] font-medium tracking-[0.14em] uppercase backdrop-blur ${tone} ${className}`}
+      className={`pointer-events-none inline-flex rounded-full px-3 py-1.5 font-display text-[11px] font-medium tracking-[0.14em] uppercase backdrop-blur ${tone} ${className}`}
     >
       {label}
     </span>

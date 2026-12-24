@@ -1,8 +1,5 @@
 import { cacheLife, cacheTag } from "next/cache";
-import { categories } from "@/data/categories";
-import { galleryExtras } from "@/data/gallery";
-import { products } from "@/data/products";
-import { site } from "@/data/site";
+import { loadCatalog, loadHome, loadSite, withPhotos } from "@/lib/server/catalog";
 import type {
   Category,
   CategoryNode,
@@ -12,21 +9,12 @@ import type {
 } from "@/lib/types";
 
 /*
- * Storefront data access. Reads the seed today; the admin phase swaps the
- * bodies for DB queries and calls updateTag("catalog") after edits.
+ * Storefront data access. Reads the database through lib/server/catalog, which
+ * falls back to the seed files in data/ until a database is configured.
  */
 
-function categoryName(slug: string) {
-  return categories.find((c) => c.slug === slug)?.name ?? slug;
-}
-
-function rootCategoryName(slug: string) {
-  const category = categories.find((c) => c.slug === slug);
-  return categoryName(category?.parent ?? slug);
-}
-
 /** Slugs of a category and all its descendants. */
-function categoryScope(slug: string) {
+function categoryScope(categories: Category[], slug: string) {
   return [slug, ...categories.filter((c) => c.parent === slug).map((c) => c.slug)];
 }
 
@@ -40,7 +28,7 @@ export function toSummary(p: Product): ProductSummary {
     skus: p.skus,
     name: p.name,
     category: p.category,
-    categoryName: categoryName(p.category),
+    categoryName: p.categoryName,
     price: p.price,
     status: p.status,
     stock: p.stock,
@@ -48,7 +36,7 @@ export function toSummary(p: Product): ProductSummary {
     patterns: p.patterns,
     image: p.images[0] ?? null,
     hoverImage: p.images[1] ?? null,
-    rootCategory: categories.find((c) => c.slug === p.category)?.parent ?? p.category,
+    rootCategory: p.rootCategory,
   };
 }
 
@@ -59,28 +47,25 @@ function storefrontOrder(a: Product, b: Product) {
   return rank(a) - rank(b);
 }
 
-export async function getSite() {
-  "use cache";
-  cacheLife("max");
-  cacheTag("site");
-  return site;
-}
+export { loadHome as getHome, loadSite as getSite, withPhotos };
 
 export async function getCategories(): Promise<Category[]> {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
+  const { categories } = await loadCatalog();
   return categories;
 }
 
 export async function getCategoryTree(): Promise<CategoryNode[]> {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
+  const { categories, products } = await loadCatalog();
   return categories
     .filter((c) => !c.parent)
     .map((root) => {
-      const scope = categoryScope(root.slug);
+      const scope = categoryScope(categories, root.slug);
       const scoped = products.filter((p) => scope.includes(p.category));
       return {
         ...root,
@@ -93,8 +78,9 @@ export async function getCategoryTree(): Promise<CategoryNode[]> {
 
 export async function getCategory(slug: string) {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
+  const { categories } = await loadCatalog();
   const category = categories.find((c) => c.slug === slug);
   if (!category) return null;
   const parent = category.parent
@@ -106,9 +92,10 @@ export async function getCategory(slug: string) {
 
 export async function getProducts(opts: { category?: string } = {}) {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
-  const scope = opts.category ? categoryScope(opts.category) : null;
+  const { categories, products } = await loadCatalog();
+  const scope = opts.category ? categoryScope(categories, opts.category) : null;
   return products
     .filter((p) => !scope || scope.includes(p.category))
     .sort(storefrontOrder);
@@ -116,37 +103,42 @@ export async function getProducts(opts: { category?: string } = {}) {
 
 export async function getFeaturedProducts() {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
+  const { products } = await loadCatalog();
   return products.filter((p) => p.featured && p.images.length);
 }
 
 export async function getProduct(slug: string) {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
+  const { products } = await loadCatalog();
   return products.find((p) => p.slug === slug) ?? null;
 }
 
 export async function getProductSlugs() {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
+  const { products } = await loadCatalog();
   return products.map((p) => p.slug);
 }
 
 export async function getVariantSiblings(product: Product) {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
+  const { products } = await loadCatalog();
   if (!product.variantGroup) return [];
   return products.filter((p) => p.variantGroup === product.variantGroup);
 }
 
 export async function getRelatedProducts(product: Product, limit = 4) {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
+  const { products } = await loadCatalog();
   const sharesPattern = (p: Product) =>
     p.patterns.some((pattern) => product.patterns.includes(pattern));
   return products
@@ -168,15 +160,17 @@ export async function getRelatedProducts(product: Product, limit = 4) {
 
 export async function getSearchIndex(): Promise<ProductSummary[]> {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
+  const { products } = await loadCatalog();
   return [...products].sort(storefrontOrder).map(toSummary);
 }
 
 export async function getPatterns() {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
+  const { products } = await loadCatalog();
   const counts = new Map<string, { count: number; image: string | null }>();
   for (const p of products) {
     for (const pattern of p.patterns) {
@@ -194,15 +188,19 @@ export async function getPatterns() {
 
 export async function getGallery(): Promise<GalleryImage[]> {
   "use cache";
-  cacheLife("max");
+  cacheLife("hours");
   cacheTag("catalog");
+  const { categories, gallery, products } = await loadCatalog();
+  const rootName = new Map(categories.map((c) => [c.slug, c.name]));
   const fromProducts: GalleryImage[] = products.flatMap((p) =>
     p.images.slice(0, 2).map((src) => ({
       src,
-      alt: `${p.name} — ${categoryName(p.category)}`,
-      tag: rootCategoryName(p.category),
+      alt: `${p.name} — ${p.categoryName}`,
+      tag: rootName.get(p.rootCategory) ?? p.rootCategory,
       href: `/product/${p.slug}`,
     })),
   );
-  return [...fromProducts, ...galleryExtras];
+  /* Pieces can share a photo, and a gallery photo can also belong to a product. Show each once. */
+  const seen = new Set<string>();
+  return [...fromProducts, ...gallery].filter(({ src }) => !seen.has(src) && seen.add(src));
 }

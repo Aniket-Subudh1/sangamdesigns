@@ -21,11 +21,11 @@ export function Toaster() {
           )}
           <div className="grid min-w-0 gap-0.5">
             <strong className="truncate text-[12px]">{t.title}</strong>
-            {t.detail ? <span className="truncate text-[11px] text-white/70">{t.detail}</span> : null}
+            {t.detail ? <span className="truncate text-[12px] text-white/70">{t.detail}</span> : null}
           </div>
           <div className="flex items-center gap-1">
             {t.action ? (
-              <button className="rounded-full bg-white px-3 py-1.5 font-display text-[10px] tracking-[0.12em] text-ink uppercase" onClick={() => { t.action?.onClick(); dismissToast(t.id); }}>
+              <button className="rounded-full bg-white px-3 py-1.5 font-display text-[11px] tracking-[0.12em] text-ink uppercase" onClick={() => { t.action?.onClick(); dismissToast(t.id); }}>
                 {t.action.label}
               </button>
             ) : null}

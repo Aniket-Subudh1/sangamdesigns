@@ -24,13 +24,13 @@ export const canvasCloseClass =
 
 /** Minimal underline text-link for secondary actions. */
 export const textLinkCtaClass =
-  "group inline-flex items-center gap-2 font-display text-[12px] font-medium tracking-[0.14em] uppercase";
+  "group inline-flex min-h-10 items-center gap-2 font-display text-[12px] font-medium tracking-[0.14em] uppercase";
 
 export const textLinkLabelClass =
   "relative pb-[3px] after:absolute after:inset-x-0 after:-bottom-px after:h-px after:origin-left after:scale-x-0 after:bg-current after:transition-transform after:duration-[320ms] after:ease-store group-hover:after:scale-x-100";
 
 export const kickerClass =
-  "inline-flex items-center gap-2 rounded-full border border-line bg-white/70 px-3 py-1.5 font-display text-[10px] font-medium tracking-[0.16em] text-muted uppercase";
+  "inline-flex items-center gap-2 rounded-full border border-line bg-white/70 px-3 py-1.5 font-display text-[11px] font-medium tracking-[0.16em] text-muted uppercase";
 
 export const sectionTitleClass =
   "m-0 font-display font-medium leading-[0.94] tracking-[0.01em] text-ink uppercase";
@@ -39,7 +39,7 @@ export const numeralClass =
   "font-sans text-[12px] font-medium tracking-normal text-muted tabular-nums";
 
 export const chipClass =
-  "relative z-[1] rounded-full px-4 py-2 font-display text-[10px] font-medium tracking-[0.14em] uppercase transition-colors duration-200";
+  "relative z-[1] min-h-10 rounded-full px-4 font-display text-[11px] font-medium tracking-[0.14em] uppercase transition-colors duration-200";
 
 export const inputClass =
-  "h-12 w-full rounded-[14px] border border-line bg-white px-4 text-[13px] text-ink outline-none transition-[border-color,box-shadow] placeholder:text-muted/70 focus:border-accent focus:shadow-[0_0_0_4px_rgb(15_112_120/0.12)]";
+  "h-12 w-full rounded-[14px] border border-line bg-white px-4 text-[16px] text-ink sm:text-[14px] outline-none transition-[border-color,box-shadow] placeholder:text-muted focus:border-accent focus:shadow-[0_0_0_4px_rgb(15_112_120/0.12)]";

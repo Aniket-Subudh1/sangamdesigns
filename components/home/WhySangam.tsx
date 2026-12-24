@@ -5,6 +5,7 @@ import { Parallax } from "@/components/motion/Parallax";
 import { Reveal } from "@/components/motion/Reveal";
 import { SplitReveal } from "@/components/motion/SplitReveal";
 import { contentClass, kickerClass, sectionTitleClass } from "@/lib/styles";
+import type { HomeContent } from "@/lib/types";
 
 /* gumana LifestyleBand → Sangam values, taken from the Instagram bio. */
 const principles = [
@@ -13,15 +14,15 @@ const principles = [
   { title: "Empowering differently abled", detail: "Craft that creates opportunity", href: "/about" },
 ];
 
-export function WhySangam() {
+export function WhySangam({ content }: { content: HomeContent["why"] }) {
   return (
     <section className={`${contentClass} pb-(--grid-gap)`}>
       <Reveal className="grid overflow-hidden rounded-[var(--card-radius)] bg-white lg:grid-cols-[0.85fr_1.15fr]">
         <div className="flex flex-col justify-center p-[clamp(28px,5vw,76px)]">
           <p className={`${kickerClass} mb-5 w-fit`}>Why Sangam</p>
-          <SplitReveal className={`${sectionTitleClass} max-w-[10ch] text-[clamp(42px,5vw,70px)]`}>Crafted from what others leave behind.</SplitReveal>
+          <SplitReveal className={`${sectionTitleClass} max-w-[10ch] text-[clamp(42px,5vw,70px)]`}>{content.title}</SplitReveal>
           <p className="mt-5 mb-8 max-w-[48ch] text-[13px] leading-[1.75] text-steel">
-            Sangam means a confluence — a meeting point. Ours is where saved fabric, traditional prints like Ajrakh, Kalamkari and Sambalpuri, and patient handwork meet.
+            {content.body}
           </p>
           <div className="border-t border-line">
             {principles.map((p) => (
@@ -39,9 +40,9 @@ export function WhySangam() {
         </div>
         <div className="relative min-h-[480px] overflow-hidden max-[767px]:min-h-[380px]">
           <Parallax amount={12}>
-            <Image src="/products/be25/1.webp" alt="Jaipuri prints house appliqué bedspread in aqua and khaki" fill sizes="(max-width: 1024px) 100vw, 58vw" className="object-cover" />
+            <Image src={content.image} alt={content.caption} fill sizes="(max-width: 1024px) 100vw, 58vw" className="object-cover" />
           </Parallax>
-          <span className="absolute bottom-5 left-5 rounded-full bg-white/92 px-3 py-1.5 font-display text-[10px] tracking-[0.12em] uppercase backdrop-blur">BE25 · Houses in aqua & khaki</span>
+          {content.caption ? <span className="absolute bottom-5 left-5 rounded-full bg-white/92 px-3 py-1.5 font-display text-[11px] tracking-[0.12em] uppercase backdrop-blur">{content.caption}</span> : null}
         </div>
       </Reveal>
     </section>

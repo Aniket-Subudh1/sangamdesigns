@@ -12,6 +12,7 @@ import { EASE, gsap, MOTION_OK, ScrollTrigger, useGSAP } from "@/lib/gsap";
 import { useScrollLock } from "@/lib/lenis";
 import { useStore } from "@/lib/store";
 import { canvasCloseClass } from "@/lib/styles";
+import { useDialog } from "@/lib/use-dialog";
 import type { CategoryNode, ProductSummary, SiteContent } from "@/lib/types";
 import { SearchOverlay } from "./SearchOverlay";
 
@@ -24,7 +25,7 @@ const navLinks = [
 ];
 
 const iconButtonClass =
-  "relative grid size-9 place-items-center rounded-[8px] text-ink transition-colors duration-200 hover:bg-ink hover:text-white";
+  "relative grid size-10 place-items-center rounded-[8px] text-ink transition-colors duration-200 hover:bg-ink hover:text-white";
 
 export function Header({
   tree,
@@ -49,6 +50,7 @@ export function Header({
   const closeTimer = useRef<number | null>(null);
 
   useScrollLock(menuOpen);
+  useDialog(drawerRef, menuOpen, () => setMenuOpen(false));
 
   /* Close overlays on navigation (search closes itself when a result is chosen). */
   const [lastPath, setLastPath] = useState(pathname);
@@ -61,7 +63,6 @@ export function Header({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        setMenuOpen(false);
         setMegaOpen(false);
         setSearchOpen(false);
       }
@@ -182,7 +183,7 @@ export function Header({
         >
           <div className="flex min-w-0 items-center gap-2">
             <button
-              className="grid size-9 place-items-center rounded-[8px] transition-colors hover:bg-canvas lg:hidden"
+              className="grid size-10 place-items-center rounded-[8px] transition-colors hover:bg-canvas lg:hidden"
               onClick={() => setMenuOpen(true)}
               aria-label="Open navigation"
               aria-expanded={menuOpen}
@@ -207,7 +208,7 @@ export function Header({
               <Link
                 key={link.href}
                 href={link.href}
-                className={`relative z-[1] inline-flex items-center gap-1 rounded-[7px] px-3.5 py-2 font-display text-[11px] font-medium tracking-[0.14em] uppercase transition-colors duration-200 ${isActive(link.href) ? "text-accent" : "text-ink"}`}
+                className={`relative z-[1] inline-flex items-center gap-1 rounded-[7px] px-3.5 py-2 font-display text-[12px] font-medium tracking-[0.14em] uppercase transition-colors duration-200 ${isActive(link.href) ? "text-accent" : "text-ink"}`}
                 onMouseEnter={(e) => {
                   movePill(e.currentTarget);
                   if (link.mega) openMega();
@@ -242,7 +243,7 @@ export function Header({
               <button type="button" data-cart-target className={iconButtonClass} onClick={() => setCartOpen(true)} aria-label={`Open bag with ${cartCount} ${cartCount === 1 ? "item" : "items"}`}>
                 <ShoppingBag size={16} />
                 {cartCount > 0 ? (
-                  <span ref={badgeRef} key={cartCount} className="absolute -top-0.5 -right-0.5 grid min-w-[16px] place-items-center rounded-full bg-stitch px-1 font-sans text-[9px] leading-4 font-semibold text-white tabular-nums">
+                  <span ref={badgeRef} key={cartCount} className="absolute -top-0.5 -right-0.5 grid min-w-[16px] place-items-center rounded-full bg-stitch-deep px-1 font-sans text-[11px] leading-4 font-semibold text-white tabular-nums">
                     {cartCount}
                   </span>
                 ) : null}
@@ -265,7 +266,7 @@ export function Header({
                     {node.image ? <Image src={node.image} alt="" fill sizes="220px" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.06]" /> : null}
                     <span className="absolute inset-0 bg-[linear-gradient(0deg,rgb(0_0_0/0.55),transparent_60%)]" />
                     <span className="absolute bottom-2.5 left-3 font-display text-[15px] font-medium tracking-[0.06em] text-white uppercase">{node.name}</span>
-                    <span className="absolute top-2.5 right-2.5 rounded-full bg-white/90 px-2 py-0.5 font-sans text-[9px] font-semibold tabular-nums">{node.productCount}</span>
+                    <span className="absolute top-2.5 right-2.5 rounded-full bg-white/90 px-2 py-0.5 font-sans text-[11px] font-semibold tabular-nums">{node.productCount}</span>
                   </Link>
                   <ul className="grid gap-0.5">
                     {node.children.map((child) => (
@@ -282,8 +283,8 @@ export function Header({
               <div data-mega-col className="stitch flex flex-col justify-between rounded-[14px] bg-accent p-5 text-white">
                 <span className="font-script text-[26px] leading-none text-white/90">handmade</span>
                 <div>
-                  <p className="m-0 font-display text-[26px] leading-[0.98] font-medium uppercase">Every piece, one of a kind.</p>
-                  <Link href="/shop" className="group mt-4 inline-flex items-center gap-2 font-display text-[11px] tracking-[0.14em] uppercase">
+                  <p className="m-0 font-display text-[26px] leading-[0.98] font-medium uppercase">Every piece, made by hand.</p>
+                  <Link href="/shop" className="group mt-4 inline-flex items-center gap-2 font-display text-[12px] tracking-[0.14em] uppercase">
                     Shop everything <ArrowRight size={13} className="transition-transform group-hover:translate-x-1" />
                   </Link>
                 </div>
@@ -300,6 +301,9 @@ export function Header({
         ref={drawerRef}
         className="fixed inset-y-3 left-3 z-[80] flex h-[calc(100dvh-24px)] w-[min(400px,calc(100vw-24px))] flex-col overflow-hidden rounded-[24px] bg-white text-ink shadow-[0_24px_80px_rgb(0_0_0/0.22)]"
         style={{ transform: "translateX(-106%)", visibility: "hidden" }}
+        role="dialog"
+        aria-modal={menuOpen}
+        aria-label="Menu"
         aria-hidden={!menuOpen}
         data-lenis-prevent
       >
@@ -312,14 +316,14 @@ export function Header({
         <nav className="flex-1 overflow-y-auto px-5 pt-4 pb-6" aria-label="Mobile navigation">
           {visibleTree.map((node) => (
             <div key={node.slug} data-drawer-link className="border-b border-line py-3">
-              <Link href={`/shop/${node.slug}`} className="flex items-center justify-between font-display text-[16px] font-medium tracking-[0.12em] uppercase" tabIndex={menuOpen ? 0 : -1}>
+              <Link href={`/shop/${node.slug}`} className="flex min-h-10 items-center justify-between font-display text-[16px] font-medium tracking-[0.12em] uppercase" tabIndex={menuOpen ? 0 : -1}>
                 {node.name}
-                <span className="font-sans text-[10px] text-muted tabular-nums">{node.productCount}</span>
+                <span className="font-sans text-[11px] text-muted tabular-nums">{node.productCount}</span>
               </Link>
               {node.children.length ? (
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {node.children.map((child) => (
-                    <Link key={child.slug} href={`/shop/${child.slug}`} className="rounded-full border border-line px-3 py-1.5 text-[11px] text-steel" tabIndex={menuOpen ? 0 : -1}>
+                    <Link key={child.slug} href={`/shop/${child.slug}`} className="inline-flex min-h-10 items-center rounded-full border border-line px-3.5 text-[13px] text-steel" tabIndex={menuOpen ? 0 : -1}>
                       {child.name}
                     </Link>
                   ))}
@@ -336,7 +340,7 @@ export function Header({
           <a data-drawer-link href={site.instagramUrl} target="_blank" rel="noreferrer" className="mt-6 flex items-center gap-3 rounded-[16px] bg-paper-warm p-4" tabIndex={menuOpen ? 0 : -1}>
             <InstagramIcon className="size-5 text-stitch" />
             <span>
-              <small className="block text-[10px] tracking-[0.16em] text-muted uppercase">Follow along</small>
+              <small className="block text-[11px] tracking-[0.16em] text-muted uppercase">Follow along</small>
               <span className="font-display text-[14px] tracking-[0.08em] uppercase">@{site.instagramHandle}</span>
             </span>
           </a>
@@ -346,7 +350,7 @@ export function Header({
         className={`fixed inset-0 z-[77] border-0 bg-black/40 backdrop-blur-[2px] transition-all duration-300 ${menuOpen ? "visible opacity-100" : "invisible opacity-0"}`}
         onClick={() => setMenuOpen(false)}
         aria-label="Close menu"
-        tabIndex={menuOpen ? 0 : -1}
+        tabIndex={-1}
       />
     </>
   );

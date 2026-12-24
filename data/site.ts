@@ -2,7 +2,7 @@ import type { SiteContent } from "@/lib/types";
 
 /**
  * Brand content. The bio is the Instagram bio, verbatim (the notebook says
- * "About is available on Instagram"). Editable from the admin panel later.
+ * "About is available on Instagram"). These are the starting values; the live ones are edited in the admin panel.
  */
 export const site: SiteContent = {
   name: "Sangam Designs",
@@ -21,4 +21,11 @@ export const site: SiteContent = {
     "Empowering differently abled",
   ],
   copyrightYear: 2026,
+  phone: "",
+  whatsapp: "",
+  upiId: "",
+  upiName: "",
+  bankDetails: "",
+  paymentNote: "We'll message you to confirm the order and arrange payment.",
+  shippingNote: "We'll confirm the shipping cost with you before dispatch.",
 };

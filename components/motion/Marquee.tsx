@@ -35,7 +35,7 @@ export function Marquee({ items, className = "" }: { items: string[]; className?
   const row = (
     <span className="flex shrink-0 items-center">
       {items.map((item, i) => (
-        <Fragment key={item}>
+        <Fragment key={`${i}-${item}`}>
           <span className="px-[clamp(14px,2vw,28px)] font-display text-[clamp(22px,3.2vw,46px)] font-medium tracking-[0.02em] uppercase">
             {item}
           </span>
@@ -48,7 +48,7 @@ export function Marquee({ items, className = "" }: { items: string[]; className?
   );
 
   return (
-    <div ref={ref} className={`overflow-hidden ${className}`} aria-label={items.join(", ")}>
+    <div ref={ref} className={`overflow-hidden ${className}`} role="img" aria-label={items.join(", ")}>
       <div data-track className="flex w-max" aria-hidden="true">
         {row}
         {row}

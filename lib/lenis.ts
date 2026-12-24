@@ -5,6 +5,7 @@ import { useEffect } from "react";
 
 let instance: Lenis | null = null;
 let locks = 0;
+let overflowBefore = "";
 
 export function setLenis(lenis: Lenis | null) {
   instance = lenis;
@@ -18,15 +19,16 @@ export function getLenis() {
 export function useScrollLock(active: boolean) {
   useEffect(() => {
     if (!active) return;
+    const root = document.documentElement;
+    if (locks === 0) overflowBefore = root.style.overflow;
     locks += 1;
     instance?.stop();
-    const previous = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = "hidden";
+    root.style.overflow = "hidden";
     return () => {
       locks = Math.max(0, locks - 1);
       if (locks === 0) {
         instance?.start();
-        document.documentElement.style.overflow = previous;
+        root.style.overflow = overflowBefore;
       }
     };
   }, [active]);

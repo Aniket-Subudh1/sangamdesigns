@@ -9,7 +9,12 @@ import { ProductImage } from "@/components/ui/ProductImage";
 import { EASE, gsap, useGSAP } from "@/lib/gsap";
 import type { ProductSummary } from "@/lib/types";
 
-const quickPatterns = ["Log Cabin", "Ajrakh", "Butterflies", "Houses", "Fans", "Madhubani", "Kalamkari", "Umbrellas"];
+/** The patterns with the most pieces, so every suggestion finds something. */
+function popularPatterns(index: ProductSummary[]) {
+  const counts = new Map<string, number>();
+  for (const pattern of index.flatMap((p) => p.patterns)) counts.set(pattern, (counts.get(pattern) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name]) => name);
+}
 
 export function searchProducts(index: ProductSummary[], query: string) {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -35,6 +40,7 @@ export function SearchOverlay({
   const [query, setQuery] = useState("");
   const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const quickPatterns = useMemo(() => popularPatterns(index), [index]);
   const results = useMemo(() => searchProducts(index, query), [index, query]);
 
   useGSAP(
@@ -90,22 +96,22 @@ export function SearchOverlay({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search quilts, Ajrakh, butterflies, BE25…"
           aria-label="Search products"
-          className="min-w-0 flex-1 border-0 bg-transparent text-[15px] outline-none placeholder:text-muted/70"
+          className="min-w-0 flex-1 border-0 bg-transparent text-[16px] outline-none sm:text-[15px] placeholder:text-muted/70"
         />
         {query ? (
-          <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="grid size-7 place-items-center rounded-full text-muted hover:bg-white">
+          <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="-mr-2 grid size-10 place-items-center rounded-full text-muted hover:bg-white">
             <X size={14} />
           </button>
         ) : (
-          <kbd className="hidden rounded-[6px] border border-line bg-white px-1.5 py-0.5 font-sans text-[10px] text-muted sm:block">⌘K</kbd>
+          <kbd className="hidden rounded-[6px] border border-line bg-white px-1.5 py-0.5 font-sans text-[11px] text-muted sm:block">⌘K</kbd>
         )}
       </form>
 
       {!query ? (
         <div className="flex flex-wrap items-center gap-1.5 px-1 pt-3">
-          <span className="mr-1 font-display text-[10px] tracking-[0.16em] text-muted uppercase">Try</span>
+          {quickPatterns.length ? <span className="mr-1 font-display text-[11px] tracking-[0.16em] text-muted uppercase">Try</span> : null}
           {quickPatterns.map((p) => (
-            <button key={p} type="button" onClick={() => setQuery(p)} className="rounded-full border border-line bg-white px-3 py-1.5 text-[11px] text-steel transition-colors hover:border-ink hover:text-ink">
+            <button key={p} type="button" onClick={() => setQuery(p)} className="min-h-10 rounded-full border border-line bg-white px-3.5 text-[12px] text-steel transition-colors hover:border-ink hover:text-ink">
               {p}
             </button>
           ))}
@@ -120,20 +126,20 @@ export function SearchOverlay({
                 </span>
                 <span className="min-w-0">
                   <span className="block truncate text-[12px] font-medium text-ink">{p.name}</span>
-                  <span className="block text-[10px] text-muted">{p.skus[0]} · {p.categoryName}</span>
-                  <Price product={p} className="text-[11px]" />
+                  <span className="block text-[11px] text-muted">{p.skus[0]} · {p.categoryName}</span>
+                  <Price product={p} className="text-[12px]" />
                 </span>
               </Link>
             ))}
           </div>
-          <button type="button" onClick={submit} className="group mt-2 flex w-full items-center justify-between rounded-[10px] bg-ink px-4 py-3 font-display text-[11px] tracking-[0.14em] text-white uppercase">
-            See all {results.length} results
+          <button type="button" onClick={submit} className="group mt-2 flex w-full items-center justify-between rounded-[10px] bg-ink px-4 py-3 font-display text-[12px] tracking-[0.14em] text-white uppercase">
+            See all {results.length} {results.length === 1 ? "result" : "results"}
             <ArrowRight size={14} className="transition-transform group-hover:translate-x-1" />
           </button>
         </div>
       ) : (
         <p className="px-2 pt-4 pb-2 text-[12px] text-muted">
-          No pieces match “{query}”. Try a pattern like <button type="button" className="underline" onClick={() => setQuery("Log Cabin")}>Log Cabin</button>.
+          No pieces match “{query}”. {quickPatterns[0] ? <>Try a pattern like <button type="button" className="underline" onClick={() => setQuery(quickPatterns[0])}>{quickPatterns[0]}</button>.</> : null}
         </p>
       )}
     </div>

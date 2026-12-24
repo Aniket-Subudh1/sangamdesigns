@@ -5,7 +5,7 @@ import { Reveal } from "@/components/motion/Reveal";
 import { SplitReveal } from "@/components/motion/SplitReveal";
 import { PatchworkPlaceholder } from "@/components/ui/PatchworkPlaceholder";
 import { swatch } from "@/data/build";
-import { pad2 } from "@/lib/format";
+import { pad2, pieces } from "@/lib/format";
 import { kickerClass, sectionClass, sectionTitleClass } from "@/lib/styles";
 import type { CategoryNode } from "@/lib/types";
 
@@ -34,12 +34,12 @@ export function CategoryExplore({ tree }: { tree: CategoryNode[] }) {
               <PatchworkPlaceholder seed={node.slug} colors={[swatch("aqua"), swatch("pink"), swatch("olive")]} label="" />
             )}
             <div className="absolute right-3 bottom-3 left-3 z-[2] text-white">
-              <span className="font-sans text-[9px] font-medium tracking-[0.08em] text-white/70 uppercase tabular-nums">
-                {pad2(index + 1)} / {node.productCount ? `${node.productCount} pieces` : "Coming soon"}
+              <span className="font-sans text-[11px] font-medium tracking-[0.08em] text-white/70 uppercase tabular-nums">
+                {pad2(index + 1)} / {node.productCount ? pieces(node.productCount) : "Coming soon"}
               </span>
               <h3 className="mx-0 mt-1 mb-1 font-display text-[clamp(22px,3vw,36px)] leading-[0.96] font-medium tracking-[0.01em] uppercase">{node.name}</h3>
-              <p className="mb-3 line-clamp-1 text-[11px] text-white/75">{node.tagline}</p>
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-paper px-3 font-display text-[9px] font-medium tracking-[0.12em] text-ink uppercase transition-[gap] duration-300 group-hover:gap-2.5">
+              <p className="mb-3 line-clamp-1 text-[12px] text-white/75">{node.tagline}</p>
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-paper px-3 font-display text-[11px] font-medium tracking-[0.12em] text-ink uppercase transition-[gap] duration-300 group-hover:gap-2.5">
                 {node.productCount ? "Shop" : "Preview"} <ArrowRight size={10} />
               </span>
             </div>

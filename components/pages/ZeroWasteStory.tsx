@@ -16,17 +16,6 @@ const steps = [
   { title: "Quilt", body: "The pieced top is layered, quilted and bordered into something worth keeping for years." },
 ];
 
-const fabrics = [
-  "/gallery/a156.webp",
-  "/gallery/b022.webp",
-  "/gallery/a022.webp",
-  "/gallery/a140.webp",
-  "/products/be9/2.webp",
-  "/products/qu10/2.webp",
-  "/products/du19/2.webp",
-  "/products/be30/2.webp",
-];
-
 const COLS = 4;
 const CELLS = 16;
 
@@ -35,7 +24,8 @@ function seeded(i: number, salt: number) {
   return x - Math.floor(x);
 }
 
-export function ZeroWasteStory() {
+/** `fabrics` are the photos the patchwork is cut from. */
+export function ZeroWasteStory({ fabrics }: { fabrics: string[] }) {
   const ref = useRef<HTMLElement>(null);
 
   useGSAP(
@@ -100,7 +90,7 @@ export function ZeroWasteStory() {
           </span>
           {steps.map((s, i) => (
             <div key={s.title} data-step className="mb-8 last:mb-0 motion-safe:lg:absolute motion-safe:lg:inset-0 motion-safe:lg:mb-0">
-              <span className="font-sans text-[12px] font-medium text-stitch tabular-nums">{pad2(i + 1)} / {pad2(steps.length)}</span>
+              <span className="font-sans text-[12px] font-medium text-stitch-deep tabular-nums">{pad2(i + 1)} / {pad2(steps.length)}</span>
               <h3 className="mt-2 mb-3 font-display text-[clamp(44px,5vw,80px)] leading-[0.9] font-medium uppercase">{s.title}</h3>
               <p className="m-0 max-w-[38ch] text-[14px] leading-[1.7] text-steel">{s.body}</p>
             </div>

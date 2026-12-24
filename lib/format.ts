@@ -27,6 +27,10 @@ export function slugify(value: string) {
     .replace(/^-+|-+$/g, "");
 }
 
+export function pieces(n: number) {
+  return `${n} ${n === 1 ? "piece" : "pieces"}`;
+}
+
 export function pad2(n: number) {
   return n.toString().padStart(2, "0");
 }

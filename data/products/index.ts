@@ -1,4 +1,4 @@
-import type { Product } from "@/lib/types";
+import type { SeedProduct } from "../build";
 import { bags } from "./bags";
 import { bedspreads } from "./bedspreads";
 import { cushionCovers } from "./cushion-covers";
@@ -8,7 +8,7 @@ import { quilts } from "./quilts";
 import { singleDohars } from "./single-dohars";
 import { tableMats } from "./table-mats";
 
-export const products: Product[] = [
+export const products: SeedProduct[] = [
   ...quilts,
   ...duvetCovers,
   ...bedspreads,

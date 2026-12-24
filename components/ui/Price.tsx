@@ -12,7 +12,7 @@ export function Price({ product, className = "" }: { product: PriceLike; classNa
   const onRequest = product.price === null || product.status === "sold";
   return (
     <span
-      className={`${onRequest ? "font-display text-[10px] tracking-[0.14em] uppercase text-accent" : "font-sans font-semibold tabular-nums text-ink"} ${className}`}
+      className={`${onRequest ? "font-display text-[11px] tracking-[0.14em] uppercase text-accent" : "font-sans font-semibold tabular-nums text-ink"} ${className}`}
     >
       {product.status === "sold" && product.price !== null ? (
         <>

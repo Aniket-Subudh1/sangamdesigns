@@ -61,7 +61,7 @@ export function Preloader() {
             <circle data-ring cx="70" cy="70" r="66" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
           </svg>
           <span data-logo className="absolute inset-[6px] overflow-hidden rounded-full bg-white">
-            <Image src="/brand/logo.jpg" alt="" fill sizes="132px" className="object-cover" priority />
+            <Image src="/brand/logo.jpg" alt="" fill sizes="132px" className="object-cover" preload />
           </span>
         </div>
         <div className="mt-6 flex gap-2 overflow-hidden font-display text-[13px] tracking-[0.4em] text-ink uppercase">
@@ -69,7 +69,7 @@ export function Preloader() {
             <span key={w} data-word className="inline-block">{w}</span>
           ))}
         </div>
-        <span data-count className="mt-3 font-sans text-[11px] font-medium text-muted tabular-nums">000</span>
+        <span data-count className="mt-3 font-sans text-[12px] font-medium text-muted tabular-nums">000</span>
       </div>
     </div>
   );

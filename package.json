@@ -6,16 +6,25 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "tsx --conditions=react-server --test tests/*.test.mts",
+    "db:import": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/import.ts",
+    "photos:move": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/move-photos.ts",
+    "admin:create": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/create-admin.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1197.0",
     "@gsap/react": "^2.1.2",
     "gsap": "^3.15.1",
     "lenis": "^1.3.27",
     "lucide-react": "^1.77.0",
+    "mongodb": "^8.0.0",
     "next": "16.4.6",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
@@ -25,6 +34,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^5"
   }
 }

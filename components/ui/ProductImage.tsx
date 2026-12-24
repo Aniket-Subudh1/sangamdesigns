@@ -22,5 +22,5 @@ export function ProductImage({
   placeholderLabel?: string;
 }) {
   if (!src) return <PatchworkPlaceholder seed={seed} colors={colors} label={placeholderLabel} />;
-  return <Image src={src} alt={alt} fill sizes={sizes} priority={priority} className={className} />;
+  return <Image src={src} alt={alt} fill sizes={sizes} preload={priority} className={className} />;
 }

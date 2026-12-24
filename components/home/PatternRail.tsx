@@ -9,7 +9,7 @@ export function PatternRail({ patterns }: { patterns: { name: string; count: num
     <section className={`${contentClass} pb-(--section-space)`}>
       <div className="mb-5 flex items-center justify-between">
         <p className={kickerClass}>Shop by pattern</p>
-        <span className="font-display text-[10px] tracking-[0.15em] text-muted uppercase">Scroll →</span>
+        <span className="font-display text-[11px] tracking-[0.15em] text-muted uppercase">Scroll →</span>
       </div>
       <Reveal stagger={0.04} className={`${trackClass} flex gap-[clamp(14px,2vw,26px)] pb-2`}>
         {patterns.map((p) => (
@@ -20,8 +20,8 @@ export function PatternRail({ patterns }: { patterns: { name: string; count: num
                 {p.image ? <Image src={p.image} alt="" fill sizes="124px" className="object-cover transition-transform duration-700 ease-store group-hover:scale-[1.15]" /> : null}
               </span>
             </span>
-            <span className="mt-3 font-display text-[11px] leading-tight tracking-[0.08em] uppercase transition-colors group-hover:text-accent">{p.name}</span>
-            <span className="mt-0.5 font-sans text-[10px] text-muted tabular-nums">{p.count}</span>
+            <span className="mt-3 font-display text-[12px] leading-tight tracking-[0.08em] uppercase transition-colors group-hover:text-accent">{p.name}</span>
+            <span className="mt-0.5 font-sans text-[11px] text-muted tabular-nums">{p.count}</span>
           </Link>
         ))}
       </Reveal>

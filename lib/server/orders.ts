@@ -1,0 +1,291 @@
+import "server-only";
+import { randomBytes } from "node:crypto";
+import type { ClientSession } from "mongodb";
+import {
+  type Channel,
+  EDITABLE_STATUSES,
+  labelOf,
+  nextStatuses,
+  ORDER_STATUSES,
+  type OrderStatus,
+  PAYMENT_METHODS,
+  type PaymentMethod,
+  type PaymentState,
+  type StockReason,
+  VOID_STATUSES,
+} from "@/lib/admin/types";
+import { formatPrice } from "@/lib/format";
+import { linkCustomer } from "./customers";
+import { collections, inTransaction, newId } from "./db";
+import type { Actor, OrderAddress, OrderCustomer, OrderDoc, OrderItem, Payment, ProductDoc } from "./docs";
+import { UserError } from "./errors";
+import { getBusiness } from "./settings";
+import { moveStock } from "./stock";
+
+export type NewItem = {
+  /** Set when editing, to keep the line's original cost. */
+  id?: string;
+  productId: string | null;
+  name?: string;
+  sku?: string;
+  qty: number;
+  /** Unit price in rupees. Required when the catalogue has no price. */
+  price?: number;
+};
+
+export type PaymentInput = { amount: number; method: PaymentMethod; reference: string; note: string; at?: Date };
+
+export type OrderInput = {
+  channel: Channel;
+  items: NewItem[];
+  discount: number;
+  shipping: number;
+  customer: OrderCustomer;
+  address: OrderAddress;
+  notes: string;
+  privateNotes: string;
+  placedAt?: Date;
+  enquiryId?: string | null;
+  payment?: PaymentInput;
+};
+
+export function orderTotals(items: Pick<OrderItem, "qty" | "price">[], discount: number, shipping: number) {
+  const subtotal = items.reduce((sum, i) => sum + i.qty * i.price, 0);
+  if (discount > subtotal) throw new UserError("The discount is more than the items cost.", { discount: "Too high" });
+  return { subtotal, discount, shipping, total: subtotal - discount + shipping };
+}
+
+export function settle(total: number, payments: Pick<Payment, "amount">[]): Pick<OrderDoc, "paid" | "balance" | "paymentState"> {
+  const paid = payments.reduce((sum, p) => sum + p.amount, 0);
+  const paymentState: PaymentState = paid >= total && (paid > 0 || total === 0) ? "paid" : paid > 0 ? "partial" : "unpaid";
+  return { paid, balance: total - paid, paymentState };
+}
+
+function toPayment(input: PaymentInput, actor: Actor): Payment {
+  return { id: newId(), amount: input.amount, method: input.method, reference: input.reference, note: input.note, at: input.at ?? new Date(), by: actor.name };
+}
+
+/** Pieces per product, so several lines of one product move stock once. */
+function quantities(items: Pick<OrderItem, "productId" | "qty">[]) {
+  const map = new Map<string, number>();
+  for (const item of items) if (item.productId) map.set(item.productId, (map.get(item.productId) ?? 0) + item.qty);
+  return map;
+}
+
+async function buildItems(tx: ClientSession, input: NewItem[], options: { website: boolean; previous?: OrderItem[] }): Promise<OrderItem[]> {
+  if (!input.length) throw new UserError("Add at least one item to the order.");
+  const { products } = await collections();
+  const ids = [...new Set(input.flatMap((i) => (i.productId ? [i.productId] : [])))];
+  const found = new Map((await products.find({ _id: { $in: ids } }, { session: tx }).toArray()).map((p): [string, ProductDoc] => [p._id, p]));
+
+  return input.map((line) => {
+    if (!Number.isInteger(line.qty) || line.qty < 1) throw new UserError("Quantities must be 1 or more.");
+    const before = options.previous?.find((p) => p.id === line.id);
+    if (!line.productId) {
+      if (!line.name?.trim()) throw new UserError("Give each custom item a name.");
+      if (line.price === undefined) throw new UserError(`Enter a price for ${line.name}.`);
+      return { id: before?.id ?? newId(), productId: null, slug: null, sku: line.sku?.trim() || "CUSTOM", name: line.name.trim(), category: "custom", image: null, qty: line.qty, price: line.price, cost: before?.cost ?? null };
+    }
+    const product = found.get(line.productId);
+    /* A deleted product can stay on an order that already has it. */
+    if (!product) {
+      if (before && before.productId === line.productId) return { ...before, qty: line.qty, price: line.price ?? before.price };
+      throw new UserError("One of these products no longer exists.");
+    }
+    if (options.website && (product.hidden || product.price === null)) throw new UserError(`${product.name} can't be ordered online. Please message us about it.`);
+    /* The shop always charges the catalogue price; only the team can change it. */
+    const price = options.website ? product.price : (line.price ?? product.price);
+    if (price === null) throw new UserError(`Enter a price for ${product.name}.`);
+    return {
+      id: before?.id ?? newId(),
+      productId: product._id,
+      slug: product.slug,
+      sku: line.sku?.trim() || product.skus[0] || "",
+      name: product.name,
+      category: product.category,
+      image: product.images[0] ?? null,
+      qty: line.qty,
+      price,
+      cost: before && before.productId === product._id ? before.cost : product.cost,
+    };
+  });
+}
+
+async function moveAll(tx: ClientSession, deltas: Map<string, number>, reason: StockReason, order: Pick<OrderDoc, "_id" | "number">, actor: Actor) {
+  const { products } = await collections();
+  /* A fixed order stops two orders for the same pieces blocking each other. */
+  for (const [productId, delta] of [...deltas].sort(([a], [b]) => a.localeCompare(b))) {
+    if (!delta) continue;
+    /* Nothing to put back if the product has since been deleted. */
+    if (delta > 0 && !(await products.findOne({ _id: productId }, { session: tx, projection: { _id: 1 } }))) continue;
+    await moveStock(tx, productId, delta, { reason, orderId: order._id, orderNumber: order.number }, actor);
+  }
+}
+
+const negate = (map: Map<string, number>) => new Map([...map].map(([k, v]): [string, number] => [k, -v]));
+
+/** `expectedTotal` is what the shopper saw. It is compared with the prices read in this same step, so they are never charged more. */
+export async function createOrder(input: OrderInput, actor: Actor, options: { website?: boolean; expectedTotal?: number } = {}): Promise<OrderDoc> {
+  const website = options.website ?? false;
+  const { orderPrefix } = await getBusiness();
+  return inTransaction(async (tx) => {
+    const { counters, orders, enquiries } = await collections();
+    const items = await buildItems(tx, input.items, { website });
+    const totals = orderTotals(items, website ? 0 : input.discount, website ? 0 : input.shipping);
+    if (options.expectedTotal !== undefined && totals.total !== options.expectedTotal) {
+      throw new UserError(`A price has changed since you added it. Your total is now ${formatPrice(totals.total)}. Please check and place the order again.`, { bag: "changed" });
+    }
+    if (input.payment && !(Number.isInteger(input.payment.amount) && input.payment.amount > 0)) throw new UserError("Enter the amount received.", { payment: "Enter an amount" });
+    if (input.payment && input.payment.amount > totals.total) throw new UserError("The payment is more than the order total.", { payment: "Too high" });
+    const counter = await counters.findOneAndUpdate({ _id: "orders" }, { $inc: { value: 1 } }, { session: tx, upsert: true, returnDocument: "after" });
+    const now = new Date();
+    const payments = input.payment ? [toPayment(input.payment, actor)] : [];
+    const order: OrderDoc = {
+      _id: newId(),
+      number: `${orderPrefix}-${1000 + (counter?.value ?? 1)}`,
+      token: randomBytes(18).toString("base64url"),
+      channel: website ? "website" : input.channel,
+      status: website ? "new" : "confirmed",
+      items,
+      ...totals,
+      payments,
+      ...settle(totals.total, payments),
+      customerId: await linkCustomer(tx, input.customer, input.address, !website),
+      customer: input.customer,
+      address: input.address,
+      notes: input.notes,
+      privateNotes: website ? "" : input.privateNotes,
+      courier: "",
+      tracking: "",
+      stockHeld: true,
+      timeline: [{ at: now, by: actor.name, text: website ? "Order placed on the website" : "Order created" }],
+      enquiryId: input.enquiryId ?? null,
+      placedAt: website ? now : (input.placedAt ?? now),
+      createdBy: actor.name,
+      updatedAt: now,
+    };
+    await moveAll(tx, negate(quantities(items)), "order", order, actor);
+    await orders.insertOne(order, { session: tx });
+    if (order.enquiryId) await enquiries.updateOne({ _id: order.enquiryId }, { $set: { status: "won", orderId: order._id, updatedAt: now } }, { session: tx });
+    return order;
+  });
+}
+
+async function loadOrder(tx: ClientSession, id: string) {
+  const { orders } = await collections();
+  const order = await orders.findOne({ _id: id }, { session: tx });
+  if (!order) throw new UserError("That order no longer exists.");
+  return order;
+}
+
+export function updateOrder(id: string, input: Omit<OrderInput, "payment" | "enquiryId">, actor: Actor) {
+  return inTransaction(async (tx) => {
+    const { orders } = await collections();
+    const order = await loadOrder(tx, id);
+    if (!EDITABLE_STATUSES.includes(order.status)) throw new UserError(`This order is ${labelOf(ORDER_STATUSES, order.status).toLowerCase()}, so its items can't be changed.`);
+    const items = await buildItems(tx, input.items, { website: false, previous: order.items });
+    const totals = orderTotals(items, input.discount, input.shipping);
+    if (order.paid > totals.total) throw new UserError(`${formatPrice(order.paid)} is already paid, which is more than the new total. Record a refund first.`);
+    const before = quantities(order.items);
+    const after = quantities(items);
+    const deltas = new Map([...new Set([...before.keys(), ...after.keys()])].map((key): [string, number] => [key, (before.get(key) ?? 0) - (after.get(key) ?? 0)]));
+    await moveAll(tx, deltas, "order-edit", order, actor);
+    const changes = {
+      channel: input.channel,
+      items,
+      ...totals,
+      ...settle(totals.total, order.payments),
+      customerId: await linkCustomer(tx, input.customer, input.address, true),
+      customer: input.customer,
+      address: input.address,
+      notes: input.notes,
+      privateNotes: input.privateNotes,
+      placedAt: input.placedAt ?? order.placedAt,
+      updatedAt: new Date(),
+    };
+    const text = totals.total === order.total ? "Order details changed" : `Order changed: total ${formatPrice(order.total)} → ${formatPrice(totals.total)}`;
+    await orders.updateOne({ _id: id }, { $set: changes, $push: { timeline: { at: new Date(), by: actor.name, text } } }, { session: tx });
+    return { ...order, ...changes };
+  });
+}
+
+export function changeStatus(id: string, to: OrderStatus, options: { restock?: boolean; courier?: string; tracking?: string; note?: string }, actor: Actor) {
+  return inTransaction(async (tx) => {
+    const { orders } = await collections();
+    const order = await loadOrder(tx, id);
+    if (order.status === to) return order;
+    if (!nextStatuses(order.status).includes(to)) {
+      throw new UserError(`An order that is ${labelOf(ORDER_STATUSES, order.status).toLowerCase()} can't be marked ${labelOf(ORDER_STATUSES, to).toLowerCase()}.`);
+    }
+    let stockHeld = order.stockHeld;
+    let text = `Marked ${labelOf(ORDER_STATUSES, to).toLowerCase()}`;
+    if (to === "cancelled" || to === "returned") {
+      const restock = to === "cancelled" || options.restock === true;
+      if (restock && order.stockHeld) {
+        await moveAll(tx, quantities(order.items), to === "cancelled" ? "order-cancelled" : "order-returned", order, actor);
+        stockHeld = false;
+        text += ", pieces put back in stock";
+      } else if (to === "returned") text += ", not put back in stock";
+    } else if ((order.status === "cancelled" || order.status === "returned") && !order.stockHeld) {
+      await moveAll(tx, negate(quantities(order.items)), "order-reopened", order, actor);
+      stockHeld = true;
+      text = "Order reopened, pieces taken from stock again";
+    }
+    if (options.note) text += ` — ${options.note}`;
+    const changes = {
+      status: to,
+      stockHeld,
+      ...(options.courier !== undefined && { courier: options.courier }),
+      ...(options.tracking !== undefined && { tracking: options.tracking }),
+      updatedAt: new Date(),
+    };
+    await orders.updateOne({ _id: id }, { $set: changes, $push: { timeline: { at: new Date(), by: actor.name, text } } }, { session: tx });
+    return { ...order, ...changes };
+  });
+}
+
+/** A positive amount is money in; a negative amount is a refund. */
+export function recordPayment(id: string, input: PaymentInput, actor: Actor) {
+  return inTransaction(async (tx) => {
+    const { orders } = await collections();
+    const order = await loadOrder(tx, id);
+    if (!Number.isInteger(input.amount) || input.amount === 0) throw new UserError("Enter an amount in whole rupees.", { amount: "Required" });
+    if (input.amount > 0 && VOID_STATUSES.includes(order.status)) throw new UserError(`This order is ${labelOf(ORDER_STATUSES, order.status).toLowerCase()}, so it can't take a payment. Reopen it first.`);
+    if (input.amount > order.balance) throw new UserError(`Only ${formatPrice(Math.max(0, order.balance))} is left to pay.`, { amount: "Too high" });
+    if (-input.amount > order.paid) throw new UserError(`Only ${formatPrice(order.paid)} has been paid.`, { amount: "Too high" });
+    const payment = toPayment(input, actor);
+    const settled = settle(order.total, [...order.payments, payment]);
+    const verb = input.amount > 0 ? "received" : "refunded";
+    await orders.updateOne(
+      { _id: id },
+      {
+        $set: { ...settled, updatedAt: new Date() },
+        $push: { payments: payment, timeline: { at: new Date(), by: actor.name, text: `${formatPrice(Math.abs(input.amount))} ${verb} by ${labelOf(PAYMENT_METHODS, input.method)}` } },
+      },
+      { session: tx },
+    );
+    return { ...order, ...settled, payments: [...order.payments, payment] };
+  });
+}
+
+/** For fixing a payment entered by mistake. The order keeps a note of it. */
+export function removePayment(id: string, paymentId: string, actor: Actor) {
+  return inTransaction(async (tx) => {
+    const { orders } = await collections();
+    const order = await loadOrder(tx, id);
+    const payment = order.payments.find((p) => p.id === paymentId);
+    if (!payment) throw new UserError("That payment was already removed.");
+    const payments = order.payments.filter((p) => p.id !== paymentId);
+    const settled = settle(order.total, payments);
+    if (settled.paid < 0) throw new UserError("Remove the refund first.");
+    await orders.updateOne(
+      { _id: id },
+      {
+        $set: { ...settled, payments, updatedAt: new Date() },
+        $push: { timeline: { at: new Date(), by: actor.name, text: `Removed a ${formatPrice(Math.abs(payment.amount))} ${payment.amount > 0 ? "payment" : "refund"} entry` } },
+      },
+      { session: tx },
+    );
+    return { ...order, ...settled, payments };
+  });
+}

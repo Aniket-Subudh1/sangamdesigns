@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* A mouse and room for hover effects. Touch screens always see the buttons instead. */
+@custom-variant can-hover (@media (hover: hover) and (min-width: 40rem));
+
 /*
  * Sangam Designs design tokens.
  * Layout system ported from the gumana storefront; palette sampled from the
@@ -12,9 +15,9 @@
   --paper: #ffffff;
   --paper-warm: #f5f1ea;
   --canvas: #ebe5da;
-  --steel: #5d6560;
+  --steel: #525a55;
   --charcoal: #1d2423;
-  --muted: #79807b;
+  --muted: #656c67;
   --line: #e2dccf;
 
   --accent: #0f7078;
@@ -22,6 +25,7 @@
   --accent-bright: #3bbacc;
   --accent-soft: #d6eef0;
   --stitch: #d4588f;
+  --stitch-deep: #b0366c; /* small pink text, and pink behind white text */
   --stitch-soft: #f9e1eb;
   --leaf: #648b70;
   --olive: #aebe75;
@@ -69,6 +73,7 @@
   --color-accent-bright: var(--accent-bright);
   --color-accent-soft: var(--accent-soft);
   --color-stitch: var(--stitch);
+  --color-stitch-deep: var(--stitch-deep);
   --color-stitch-soft: var(--stitch-soft);
   --color-leaf: var(--leaf);
   --color-olive: var(--olive);
@@ -77,6 +82,21 @@
   --color-ember: var(--ember);
   --color-mist: var(--mist);
   --color-peach: var(--peach);
+  /* Admin panel only; values are set in app/admin/admin.css. */
+  --color-card: var(--card);
+  --color-band: var(--band);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --shadow-card: var(--card-shadow);
+  --shadow-pop: var(--pop-shadow);
   --font-sans: var(--font-inter);
   --font-display: var(--font-oswald);
   --font-script: var(--font-script);
@@ -250,7 +270,7 @@
 }
 
 /* Preloader is suppressed for returning visitors in this session and for
- * reduced motion (set before paint by the inline head script). */
+ * reduced motion (set before paint by the script in app/layout.tsx). */
 [data-intro="seen"] .preloader,
 html:not(.js) .preloader {
   display: none;

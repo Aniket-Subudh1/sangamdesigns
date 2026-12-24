@@ -1,0 +1,148 @@
+/*
+ * Admin panel colours. The same token names as the shop, so shared components
+ * work in both. light-dark() picks a side from color-scheme.
+ */
+.admin {
+  color-scheme: light;
+
+  --canvas: light-dark(#f4f0e9, #0d1211);
+  --card: light-dark(#ffffff, #151b1a);
+  --band: light-dark(#f6f2eb, #1e2625);
+  --ink: light-dark(#16201f, #eef3f1);
+  --charcoal: light-dark(#1d2423, #dfe6e3);
+  --steel: light-dark(#4c5551, #b4bdb8);
+  --muted: light-dark(#626a65, #93a09a);
+  --line: light-dark(#e8e2d6, #29312f);
+
+  --accent: light-dark(#0f7078, #4fc0cc);
+  --accent-deep: light-dark(#0b585e, #7ad3dc);
+  --accent-soft: light-dark(#dcf0f1, #16363a);
+  --on-accent: light-dark(#ffffff, #07211f);
+  --stitch: light-dark(#c4457d, #e581ac);
+  --stitch-soft: light-dark(#fbe7ef, #3a1f2c);
+
+  --success: light-dark(#1a7347, #6bd39d);
+  --success-tint: light-dark(#e4f4ea, #14301f);
+  --warning: light-dark(#8a5706, #e9bb63);
+  --warning-tint: light-dark(#fdf1d8, #352a12);
+  --danger: light-dark(#b43223, #f08b7d);
+  --danger-tint: light-dark(#fce8e4, #3b1c18);
+
+  /* Checked for colour-blind separation and contrast on each background. */
+  --chart-1: light-dark(#0082a0, #1fa0b8);
+  --chart-2: light-dark(#c98a00, #b98510);
+  --chart-3: light-dark(#c4457d, #d4588f);
+
+  --card-shadow: 0 1px 2px light-dark(rgb(22 32 31 / 0.05), transparent);
+  --pop-shadow: 0 18px 48px light-dark(rgb(22 32 31 / 0.18), rgb(0 0 0 / 0.55));
+
+  min-height: 100dvh;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.admin[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  .admin[data-theme="system"] {
+    color-scheme: dark;
+  }
+}
+
+.admin :focus-visible {
+  outline-offset: 2px;
+}
+
+/* The search pop-up always has the cursor in its box, so the box needs no ring. */
+.admin input[role="combobox"]:focus-visible {
+  outline: none;
+}
+
+.admin input[type="number"] {
+  appearance: textfield;
+}
+
+.admin input[type="number"]::-webkit-inner-spin-button,
+.admin input[type="number"]::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+
+.admin select {
+  appearance: none;
+  padding-right: 34px;
+  text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237b8582' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
+}
+
+/* Pop-ups: a sheet from the bottom on phones, a centred card from 640px. */
+.admin-dialog {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 100%;
+  max-height: 92dvh;
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 20px 20px 0 0;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--pop-shadow);
+}
+
+.admin-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  animation: admin-rise 220ms var(--ease-store, ease-out);
+}
+
+.admin-dialog::backdrop {
+  background: rgb(8 14 13 / 0.5);
+}
+
+@media (min-width: 640px) {
+  .admin-dialog {
+    inset: 0;
+    margin: auto;
+    width: min(var(--dialog-width, 520px), calc(100vw - 32px));
+    height: fit-content;
+    border-radius: 18px;
+  }
+
+  .admin-dialog[data-top] {
+    margin-top: 12vh;
+  }
+}
+
+@keyframes admin-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes admin-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.admin-skeleton {
+  border-radius: 10px;
+  background: var(--band);
+  animation: admin-pulse 1.4s ease-in-out infinite;
+}
+
+@media print {
+  .admin {
+    background: #fff;
+    color-scheme: light;
+  }
+}

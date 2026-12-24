@@ -19,7 +19,7 @@ export function ServiceStrip() {
             </span>
             <div>
               <p className="m-0 font-display text-[14px] font-medium tracking-[0.08em] uppercase">{title}</p>
-              <p className="mt-1 mb-0 text-[12px] leading-[1.45] text-muted">{detail}</p>
+              <p className="mt-1 mb-0 text-[12px] leading-[1.45] text-steel">{detail}</p>
             </div>
           </div>
         ))}

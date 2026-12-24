@@ -63,9 +63,30 @@ type StoreValue = {
 
 const StoreContext = createContext<StoreValue | null>(null);
 
-export function StoreProvider({ children }: { children: ReactNode }) {
+/** A saved bag, or an empty one when it can't be read. */
+function parseCart(saved: string | null): CartLine[] {
+  try {
+    const lines: unknown = JSON.parse(saved ?? "[]");
+    return Array.isArray(lines) ? (lines as CartLine[]).filter((l) => typeof l?.slug === "string" && Number.isInteger(l.quantity) && l.quantity > 0) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Lines with today's name, price and stock. Pieces that sold out or were removed drop out. */
+function withLiveDetails(lines: CartLine[], live: Map<string, ProductSummary>): CartLine[] {
+  return lines.flatMap((line) => {
+    const p = live.get(line.slug);
+    if (!p || p.price === null || p.stock < 1) return [];
+    return [{ ...line, sku: p.skus[0] ?? line.sku, name: p.name, price: p.price, image: p.image, stock: p.stock, quantity: Math.min(line.quantity, p.stock) }];
+  });
+}
+
+export function StoreProvider({ products, children }: { products: ProductSummary[]; children: ReactNode }) {
+  const live = useMemo(() => new Map(products.map((p) => [p.slug, p])), [products]);
   const [hydrated, setHydrated] = useState(false);
-  const [cart, setCart] = useState<CartLine[]>([]);
+  const [lines, setCart] = useState<CartLine[]>([]);
+  const cart = useMemo(() => withLiveDetails(lines, live), [lines, live]);
   const [isCartOpen, setCartOpen] = useState(false);
   const [isSearchOpen, setSearchOpen] = useState(false);
   const [enquiry, setEnquiry] = useState<Enquiry | null>(null);
@@ -77,11 +98,17 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const saved = window.localStorage.getItem(CART_KEY);
       // Hydrating from an external store (localStorage) after mount, so SSR markup matches.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (saved) setCart(JSON.parse(saved) as CartLine[]);
+      if (saved) setCart(parseCart(saved));
     } catch {
-      /* ignore corrupt storage */
+      /* storage is turned off */
     }
     setHydrated(true);
+    /* Keeps the bag the same in every open tab. */
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === CART_KEY) setCart(parseCart(event.newValue));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
 
   useEffect(() => {
@@ -114,7 +141,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const room = product.stock - (existing?.quantity ?? 0);
     if (room <= 0) return false;
     const add = Math.min(room, quantity);
-    setCart((current) => {
+    setCart((saved) => {
+      const current = withLiveDetails(saved, live);
       const line = current.find((l) => l.slug === product.slug);
       if (line) {
         return current.map((l) =>
@@ -136,7 +164,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ];
     });
     return true;
-  }, [cart]);
+  }, [cart, live]);
 
   const value = useMemo<StoreValue>(
     () => ({
@@ -153,13 +181,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setCart((current) => current.filter((l) => l.slug !== slug));
       },
       updateQuantity(slug, delta) {
-        setCart((current) =>
-          current
-            .map((l) =>
-              l.slug === slug
-                ? { ...l, quantity: Math.min(l.stock, Math.max(0, l.quantity + delta)) }
-                : l,
-            )
+        /* Starts from what the shopper sees, which may be less than what was saved. */
+        setCart((saved) =>
+          withLiveDetails(saved, live)
+            .map((l) => (l.slug === slug ? { ...l, quantity: Math.min(l.stock, Math.max(0, l.quantity + delta)) } : l))
             .filter((l) => l.quantity > 0),
         );
       },
@@ -175,7 +200,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       pushToast,
       dismissToast,
     }),
-    [hydrated, cart, isCartOpen, isSearchOpen, addToCart, enquiry, toasts, pushToast, dismissToast],
+    [hydrated, cart, live, isCartOpen, isSearchOpen, addToCart, enquiry, toasts, pushToast, dismissToast],
   );
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;

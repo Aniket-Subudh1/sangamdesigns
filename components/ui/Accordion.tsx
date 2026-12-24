@@ -24,7 +24,7 @@ function Panel({ open, children, compact }: { open: boolean; children: ReactNode
   );
   return (
     <div ref={ref} className="overflow-hidden" style={{ height: open ? undefined : 0 }}>
-      <div className={compact ? "px-3 pb-3 text-[11px] leading-[1.6] text-steel" : "px-4 pb-5 text-[12px] leading-[1.75] text-steel"}>
+      <div className={compact ? "px-3 pb-3 text-[12px] leading-[1.6] text-steel" : "px-4 pb-5 text-[12px] leading-[1.75] text-steel"}>
         {children}
       </div>
     </div>
@@ -49,7 +49,7 @@ export function Accordion({
           <div key={item.title} className="border-b border-line bg-white last:border-b-0">
             <button
               type="button"
-              className={`group flex w-full items-center justify-between text-left font-display font-medium tracking-[0.12em] text-ink uppercase ${compact ? "px-3 py-2.5 text-[10px]" : "px-4 py-4 text-[11px]"}`}
+              className={`group flex w-full items-center justify-between text-left font-display font-medium tracking-[0.12em] text-ink uppercase ${compact ? "px-3 py-2.5 text-[11px]" : "px-4 py-4 text-[12px]"}`}
               onClick={() => setOpen(isOpen ? null : index)}
               aria-expanded={isOpen}
             >

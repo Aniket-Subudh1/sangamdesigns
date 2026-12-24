@@ -54,7 +54,7 @@ export function PatchworkPlaceholder({
         ))}
       </svg>
       {label ? (
-        <span className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full bg-white/90 px-3 py-1.5 font-display text-[9px] tracking-[0.16em] text-muted uppercase backdrop-blur">
+        <span className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full bg-white/90 px-3 py-1.5 font-display text-[11px] tracking-[0.16em] text-muted uppercase backdrop-blur">
           {label}
         </span>
       ) : null}

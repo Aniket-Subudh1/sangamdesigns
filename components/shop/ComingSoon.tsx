@@ -21,9 +21,9 @@ export function ComingSoon({ category }: { category?: Category }) {
         {category?.sizes ? (
           <div className="flex flex-wrap items-center gap-2">
             {category.sizes.map((s) => (
-              <span key={s} className="grid h-9 min-w-10 place-items-center rounded-full border border-line px-3 font-display text-[11px] tracking-[0.08em]">{s}</span>
+              <span key={s} className="grid h-9 min-w-10 place-items-center rounded-full border border-line px-3 font-display text-[12px] tracking-[0.08em]">{s}</span>
             ))}
-            <span className="rounded-full bg-accent-soft px-3 py-2 font-display text-[10px] tracking-[0.12em] text-accent uppercase">+ Any size on request</span>
+            <span className="rounded-full bg-accent-soft px-3 py-2 font-display text-[11px] tracking-[0.12em] text-accent uppercase">+ Any size on request</span>
           </div>
         ) : null}
         <button type="button" onClick={() => openEnquiry({ kind: "custom" })} className={`${inkCtaClass} mt-2 w-fit`}>
