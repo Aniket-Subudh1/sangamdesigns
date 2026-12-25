@@ -3,28 +3,20 @@
 import { ArrowLeft, Check, LoaderCircle, Mail, ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type ComponentProps, type FormEvent, useRef, useState, useTransition } from "react";
-import { placeOrder } from "@/app/(store)/actions";
+import { useRef, useState, useTransition } from "react";
+import { checkCredit, placeOrder } from "@/app/(store)/actions";
 import { MagneticButton } from "@/components/motion/MagneticButton";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { InstagramIcon } from "@/components/ui/SocialIcons";
+import { TextBox } from "@/components/ui/TextBox";
+import { handledForm, textFrom } from "@/lib/form";
 import { formatPrice } from "@/lib/format";
 import { INDIAN_STATES } from "@/lib/india";
 import { useStore } from "@/lib/store";
-import { accentCtaClass, inkCtaClass, inputClass } from "@/lib/styles";
+import { accentCtaClass, inkCtaClass, inputClass, outlineCtaClass } from "@/lib/styles";
 import type { SiteContent } from "@/lib/types";
 
 const stepClass = "m-0 font-display text-[12px] tracking-[0.16em] text-muted uppercase";
-
-function Box({ label, error, ...input }: { label: string; error?: string } & ComponentProps<"input">) {
-  return (
-    <label className="grid content-start gap-1.5">
-      <span className="text-[12px] text-steel">{label}</span>
-      <input {...input} className={`${inputClass} ${error ? "border-rose!" : ""}`} aria-invalid={error ? true : undefined} />
-      {error ? <span className="text-[12px] text-rose">{error}</span> : null}
-    </label>
-  );
-}
 
 /**
  * Checkout. The order is saved and the pieces are held; payment is arranged
@@ -40,14 +32,21 @@ export function CheckoutView({ site, canOrder }: { site: SiteContent; canOrder: 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [placed, setPlaced] = useState(false);
   const [placing, start] = useTransition();
+  const [credit, setCredit] = useState<{ code: string; left: number } | null>(null);
+  const [creditProblem, setCreditProblem] = useState<string | null>(null);
+  const [checking, startChecking] = useTransition();
+  const fromCredit = credit ? Math.min(credit.left, subtotal) : 0;
+  const toPay = subtotal - fromCredit;
 
-  const read = (form: HTMLFormElement) => {
-    const data = new FormData(form);
-    return (key: string) => String(data.get(key) ?? "").trim();
-  };
+  const applyCredit = (code: string) =>
+    startChecking(async () => {
+      const result = await checkCredit({ code }).catch(() => null);
+      setCredit(result?.ok ? result.data : null);
+      setCreditProblem(result?.ok ? null : (result?.error ?? "We couldn't check that code. Please check your internet, then try again."));
+    });
 
-  const compose = (form: HTMLFormElement) => {
-    const d = read(form);
+  const compose = (data: FormData) => {
+    const d = textFrom(data);
     const lines = cart.map((l) => `• ${l.sku} — ${l.name} × ${l.quantity} = ${formatPrice(l.price * l.quantity)}`);
     return [
       "New order request from sangamdesigns website",
@@ -64,16 +63,14 @@ export function CheckoutView({ site, canOrder }: { site: SiteContent; canOrder: 
     ].join("\n");
   };
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const form = e.currentTarget;
+  const submit = (data: FormData) => {
     if (!canOrder) {
-      const text = compose(form);
+      const text = compose(data);
       setOrderText(text);
-      window.location.href = `mailto:${site.email}?subject=${encodeURIComponent("Order request — website")}&body=${encodeURIComponent(text)}`;
+      window.location.assign(`mailto:${site.email}?subject=${encodeURIComponent("Order request — website")}&body=${encodeURIComponent(text)}`);
       return;
     }
-    const d = read(form);
+    const d = textFrom(data);
     start(async () => {
       const result = await placeOrder({
         items: cart.map((l) => ({ slug: l.slug, qty: l.quantity })),
@@ -86,6 +83,8 @@ export function CheckoutView({ site, canOrder }: { site: SiteContent; canOrder: 
         pin: d("pin"),
         notes: d("notes"),
         expectedTotal: subtotal,
+        creditCode: credit?.code ?? "",
+        expectedCredit: fromCredit,
         website: d("website"),
       }).catch(() => null);
       if (result?.ok) {
@@ -96,6 +95,7 @@ export function CheckoutView({ site, canOrder }: { site: SiteContent; canOrder: 
       }
       setProblem(result?.error ?? "We couldn't reach the shop. Please check your internet, then try again.");
       setErrors(result?.fields ?? {});
+      if (credit && result?.fields?.creditCode) applyCredit(credit.code);
       /* Someone else may have bought a piece, or a price changed: show what's true now. */
       router.refresh();
     });
@@ -104,7 +104,7 @@ export function CheckoutView({ site, canOrder }: { site: SiteContent; canOrder: 
   const viaInstagram = async () => {
     const form = formRef.current;
     if (!form?.reportValidity()) return;
-    const text = compose(form);
+    const text = compose(new FormData(form));
     setOrderText(text);
     try {
       await navigator.clipboard.writeText(text);
@@ -138,7 +138,7 @@ export function CheckoutView({ site, canOrder }: { site: SiteContent; canOrder: 
 
   return (
     <div className="grid items-start gap-(--grid-gap) lg:grid-cols-[1.2fr_0.8fr]">
-      <form ref={formRef} onSubmit={submit} className="relative grid gap-7 rounded-[var(--card-radius)] bg-white p-[clamp(22px,4vw,48px)]">
+      <form ref={formRef} {...handledForm(submit)} className="relative grid gap-7 rounded-[var(--card-radius)] bg-white p-[clamp(22px,4vw,48px)]">
         <div>
           <Link href="/shop" className="mb-3 inline-flex min-h-10 w-fit items-center gap-2 font-display text-[11px] tracking-[0.14em] text-muted uppercase hover:text-ink">
             <ArrowLeft size={13} /> Continue shopping
@@ -148,16 +148,16 @@ export function CheckoutView({ site, canOrder }: { site: SiteContent; canOrder: 
         <section className="grid gap-4">
           <h2 className={stepClass}>Contact</h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Box label="Full name" name="name" required autoComplete="name" error={errors.name} />
-            <Box label="Phone" name="phone" required type="tel" autoComplete="tel" error={errors.phone} />
+            <TextBox label="Full name" name="name" required autoComplete="name" error={errors.name} />
+            <TextBox label="Phone" name="phone" required type="tel" autoComplete="tel" error={errors.phone} />
           </div>
-          <Box label="Email" name="email" required type="email" autoComplete="email" error={errors.email} />
+          <TextBox label="Email" name="email" required type="email" autoComplete="email" error={errors.email} />
         </section>
         <section className="grid gap-4">
           <h2 className={stepClass}>Delivery address</h2>
-          <Box label="House, street, area" name="address" required autoComplete="street-address" error={errors.address} />
+          <TextBox label="House, street, area" name="address" required autoComplete="street-address" error={errors.address} />
           <div className="grid gap-4 sm:grid-cols-3">
-            <Box label="City" name="city" required autoComplete="address-level2" error={errors.city} />
+            <TextBox label="City" name="city" required autoComplete="address-level2" error={errors.city} />
             <label className="grid content-start gap-1.5">
               <span className="text-[12px] text-steel">State</span>
               <select name="state" required defaultValue="" autoComplete="address-level1" className={`${inputClass} ${errors.state ? "border-rose!" : ""}`} aria-invalid={errors.state ? true : undefined}>
@@ -166,7 +166,7 @@ export function CheckoutView({ site, canOrder }: { site: SiteContent; canOrder: 
               </select>
               {errors.state ? <span className="text-[12px] text-rose">{errors.state}</span> : null}
             </label>
-            <Box label="PIN code" name="pin" required inputMode="numeric" pattern="[1-9][0-9]{5}" title="6-digit PIN code" maxLength={6} autoComplete="postal-code" error={errors.pin} />
+            <TextBox label="PIN code" name="pin" required inputMode="numeric" pattern="[1-9][0-9]{5}" title="6-digit PIN code" maxLength={6} autoComplete="postal-code" error={errors.pin} />
           </div>
           <label className="grid gap-1.5">
             <span className="text-[12px] text-steel">Notes (optional)</span>
@@ -179,7 +179,7 @@ export function CheckoutView({ site, canOrder }: { site: SiteContent; canOrder: 
           {canOrder ? (
             <>
               <ul className="m-0 grid list-none gap-2 rounded-[14px] bg-paper-warm p-4 text-[13px] leading-[1.6] text-steel">
-                {["Nothing to pay now. We hold these pieces for you.", site.paymentNote, site.shippingNote].filter(Boolean).map((line, i) => (
+                {[toPay ? "Nothing to pay now. We hold these pieces for you." : "Your store credit covers these pieces.", toPay ? site.paymentNote : "", site.shippingNote].filter(Boolean).map((line, i) => (
                   <li key={i} className="flex gap-2.5">
                     <Check size={15} className="mt-[3px] shrink-0 text-accent" /> {line}
                   </li>
@@ -188,9 +188,12 @@ export function CheckoutView({ site, canOrder }: { site: SiteContent; canOrder: 
               {problem ? <p role="alert" className="m-0 rounded-[14px] bg-stitch-soft px-4 py-3 text-[13px] leading-[1.6] text-ink">{problem}</p> : null}
               <MagneticButton className="block" strength={0.15}>
                 <button type="submit" disabled={placing || !hydrated} className={`${accentCtaClass} h-13 w-full`}>
-                  {placing ? <LoaderCircle size={15} className="animate-spin" /> : null} {placing ? "Placing your order…" : `Place order · ${formatPrice(subtotal)}`}
+                  {placing ? <LoaderCircle size={15} className="animate-spin" /> : null} {placing ? "Placing your order…" : toPay ? `Place order · ${formatPrice(toPay)}` : "Place order"}
                 </button>
               </MagneticButton>
+              <p className="m-0 text-center text-[12px] text-muted">
+                You can cancel until we pack your order. <Link href="/returns" target="_blank" className="underline underline-offset-2 hover:text-ink">Cancellations and returns</Link>
+              </p>
               <p className="m-0 text-center text-[12px] text-muted">
                 Rather talk to us?{" "}
                 <button type="button" onClick={viaInstagram} className="underline underline-offset-2 hover:text-ink">
@@ -237,9 +240,37 @@ export function CheckoutView({ site, canOrder }: { site: SiteContent; canOrder: 
         <div className="mt-6 grid gap-2 border-t border-line pt-4 text-[13px]">
           <div className="flex justify-between"><span className="text-steel">Subtotal</span><span className="tabular-nums">{formatPrice(subtotal)}</span></div>
           <div className="flex justify-between"><span className="text-steel">Shipping</span><span className="text-muted">Confirmed after order</span></div>
-          <div className="mt-2 flex justify-between font-display text-[18px] uppercase"><span>Total</span><span className="font-sans font-semibold tabular-nums">{formatPrice(subtotal)}</span></div>
+          {fromCredit ? <div className="flex justify-between"><span className="text-steel">Store credit</span><span className="tabular-nums">−{formatPrice(fromCredit)}</span></div> : null}
+          <div className="mt-2 flex justify-between font-display text-[18px] uppercase"><span>{fromCredit ? "Left to pay" : "Total"}</span><span className="font-sans font-semibold tabular-nums">{formatPrice(toPay)}</span></div>
         </div>
+        {canOrder ? <CreditBox credit={credit} subtotal={subtotal} problem={creditProblem} checking={checking} onApply={applyCredit} onRemove={() => setCredit(null)} /> : null}
       </aside>
     </div>
+  );
+}
+
+/** Outside the main form, so pressing Enter here checks the code and doesn't place the order. */
+function CreditBox({ credit, subtotal, problem, checking, onApply, onRemove }: { credit: { code: string; left: number } | null; subtotal: number; problem: string | null; checking: boolean; onApply: (code: string) => void; onRemove: () => void }) {
+  if (credit) {
+    const after = credit.left - subtotal;
+    return (
+      <div className="mt-5 flex items-center justify-between gap-3 rounded-[14px] bg-white/80 p-3 pl-4" role="status">
+        <span className="min-w-0 text-[13px] leading-[1.5]">
+          <strong className="block font-medium">{credit.code}</strong>
+          <span className="text-steel">{after > 0 ? `${formatPrice(after)} stays on the code` : "All of it is used on this order"}</span>
+        </span>
+        <button type="button" onClick={onRemove} className="min-h-10 px-2 text-[12px] text-steel underline underline-offset-2 hover:text-ink">Remove</button>
+      </div>
+    );
+  }
+  return (
+    <form className="mt-5 grid gap-1.5" {...handledForm((data) => onApply(textFrom(data)("code")))}>
+      <label htmlFor="credit-code" className="text-[12px] text-steel">Store credit code</label>
+      <div className="grid grid-cols-[1fr_auto] gap-2">
+        <input id="credit-code" name="code" required maxLength={20} autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="7K4P9-2QXMR" className={`${inputClass} ${problem ? "border-rose!" : ""}`} aria-invalid={problem ? true : undefined} />
+        <button type="submit" disabled={checking} className={`${outlineCtaClass} h-12`}>{checking ? "Checking…" : "Apply"}</button>
+      </div>
+      {problem ? <p role="alert" className="m-0 text-[12px] text-rose">{problem}</p> : null}
+    </form>
   );
 }

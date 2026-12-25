@@ -1,9 +1,10 @@
 "use client";
 
 import { CircleCheck, Send } from "lucide-react";
-import { type FormEvent, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { sendEnquiry } from "@/app/(store)/actions";
 import { MagneticButton } from "@/components/motion/MagneticButton";
+import { handledForm, textFrom } from "@/lib/form";
 import { inkCtaClass, inputClass, outlineCtaClass } from "@/lib/styles";
 
 const topics = [
@@ -22,13 +23,11 @@ export function ContactForm({ email, canSend }: { email: string; canSend: boolea
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, start] = useTransition();
 
-  const submit = (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    const text = (key: string) => String(data.get(key) ?? "").trim();
+  const submit = (data: FormData) => {
+    const text = textFrom(data);
     if (!canSend) {
       const body = [`Name: ${text("name")}`, `Phone: ${text("phone") || "—"}`, `Reply to: ${text("email")}`, "", text("message")].join("\n");
-      window.location.href = `mailto:${email}?subject=${encodeURIComponent(`${topic.label} — website`)}&body=${encodeURIComponent(body)}`;
+      window.location.assign(`mailto:${email}?subject=${encodeURIComponent(`${topic.label} — website`)}&body=${encodeURIComponent(body)}`);
       setOpened(true);
       return;
     }
@@ -62,7 +61,7 @@ export function ContactForm({ email, canSend }: { email: string; canSend: boolea
   }
 
   return (
-    <form onSubmit={submit} className="relative grid gap-4">
+    <form {...handledForm(submit)} className="relative grid gap-4">
       <fieldset className="m-0 flex flex-wrap gap-2 border-0 p-0">
         <legend className={`mb-3 ${labelClass}`}>I&apos;d like to talk about</legend>
         {topics.map((t) => (

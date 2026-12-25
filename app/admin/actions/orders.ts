@@ -1,24 +1,19 @@
 "use server";
 
 import { labelOf, ORDER_STATUSES } from "@/lib/admin/types";
-import { istDay, istStart } from "@/lib/dates";
+import { istDay } from "@/lib/dates";
 import { formatPrice } from "@/lib/format";
 import { run } from "@/lib/server/action";
 import { logActivity } from "@/lib/server/activity";
 import { collections } from "@/lib/server/db";
 import { UserError } from "@/lib/server/errors";
+import { momentOn } from "@/lib/server/moment";
 import { changeStatus, createOrder, recordPayment, removePayment, updateOrder } from "@/lib/server/orders";
+import { cancelByTeam, settleWithOrder } from "@/lib/server/requests";
 import * as schemas from "@/lib/server/schemas";
 
-/** Today keeps the current time; an earlier day is saved as midday, so it stays on that day everywhere. */
-function momentOn(day: string | null | undefined, now = new Date()) {
-  if (!day || day === istDay(now)) return undefined;
-  if (day > istDay(now)) throw new UserError("The date can't be in the future.");
-  return new Date(istStart(day).getTime() + 12 * 3_600_000);
-}
-
 export async function saveOrder(input: schemas.OrderFormInput) {
-  return run("orders", schemas.order, input, async ({ id, placedOn, payment, ...data }, { user, publish }) => {
+  return run("orders", schemas.order, input, async ({ id, placedOn, payment, exchange, ...data }, { user, publish }) => {
     const placedAt = momentOn(placedOn);
     if (id) {
       /* An unchanged date keeps the exact time the order came in. */
@@ -29,16 +24,17 @@ export async function saveOrder(input: schemas.OrderFormInput) {
       publish("catalog");
       return { id, number: order.number };
     }
-    const order = await createOrder({ ...data, placedAt, payment: payment ? { ...payment, at: momentOn(payment.at) } : undefined }, user);
+    const input = { ...data, placedAt, payment: payment ? { ...payment, at: momentOn(payment.at) } : undefined };
+    const order = exchange ? (await settleWithOrder(exchange.requestId, exchange.amount, input, user)).order : await createOrder(input, user);
     await logActivity(user, `Created order ${order.number} for ${order.customer.name} (${formatPrice(order.total)})`, `/admin/orders/${order._id}`);
     publish("catalog");
     return { id: order._id, number: order.number };
   });
 }
 
-export async function setOrderStatus(input: { id: string; to: string; restock?: boolean; courier?: string; tracking?: string; note?: string }) {
+export async function setOrderStatus(input: { id: string; to: string; courier?: string; tracking?: string; note?: string }) {
   return run("orders", schemas.orderStatus, input, async ({ id, to, ...options }, { user, publish }) => {
-    const order = await changeStatus(id, to, options, user);
+    const order = to === "cancelled" ? await cancelByTeam(id, options.note ?? "", user) : await changeStatus(id, to, options, user);
     await logActivity(user, `Marked order ${order.number} ${labelOf(ORDER_STATUSES, to).toLowerCase()}`, `/admin/orders/${id}`);
     publish("catalog");
     return { number: order.number };

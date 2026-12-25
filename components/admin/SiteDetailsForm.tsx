@@ -5,7 +5,7 @@ import { saveSiteDetails } from "@/app/admin/actions/website";
 import type { SiteFormInput } from "@/lib/server/schemas";
 import { useSave } from "./AdminRoot";
 import { Spinner } from "./Dialog";
-import { AreaField, TextField, useUnsavedWarning } from "./fields";
+import { AreaField, NumberField, TextField, useUnsavedWarning } from "./fields";
 import { AreaTabs } from "./Filters";
 import { buttonClass, Card, CardHead, cn, Page, PageHead } from "./ui";
 import { WEBSITE_TABS } from "./tabs";
@@ -54,9 +54,16 @@ export function SiteDetailsForm({ initial }: { initial: SiteFormInput }) {
               <AreaField label="Shipping message" value={v.shippingNote} onChange={(shippingNote) => set({ shippingNote })} error={errors.shippingNote} rows={2} className="sm:col-span-2" />
             </div>
           </Card>
-          <Card className="lg:col-span-2">
+          <Card>
+            <CardHead title="Cancellations and returns" detail="Shown on the returns page, products and order pages" />
+            <div className={body}>
+              <NumberField label="Days to ask for a return" suffix="days" value={v.returnDays} onChange={(returnDays) => set({ returnDays: returnDays ?? 0 })} error={errors.returnDays} className="max-w-56" hint="Counted from the day it's delivered. 0 turns returns off on the website." />
+              <AreaField label="Anything to add (optional)" value={v.returnNote} onChange={(returnNote) => set({ returnNote })} error={errors.returnNote} rows={3} maxLength={600} hint="For example, who pays the courier when something is sent back" />
+            </div>
+          </Card>
+          <Card>
             <CardHead title="About the shop" />
-            <div className={cn(body, "lg:grid-cols-2")}>
+            <div className={body}>
               <TextField label="Tagline" value={v.tagline} onChange={(tagline) => set({ tagline })} error={errors.tagline} />
               <AreaField label="Instagram bio" value={bio} onChange={setBio} rows={4} error={errors.bio} hint="One line each. Shown on the home page, About page and footer." />
             </div>

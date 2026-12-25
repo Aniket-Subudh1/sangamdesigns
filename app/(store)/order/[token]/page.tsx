@@ -3,6 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { OrderActions } from "@/components/order/OrderActions";
+import { ShowCreditButton } from "@/components/order/RequestButtons";
+import { RequestStatus } from "@/components/order/RequestStatus";
 import { CopyText } from "@/components/ui/CopyText";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { ORDER_FLOW, type OrderStatus } from "@/lib/admin/types";
@@ -11,7 +14,7 @@ import { formatDate } from "@/lib/dates";
 import { formatPrice } from "@/lib/format";
 import { whatsappLink } from "@/lib/india";
 import { findPublicOrder } from "@/lib/server/public-order";
-import { contentClass, inkCtaClass, outlineCtaClass } from "@/lib/styles";
+import { contentClass, inkCtaClass, outlineCtaClass, textLinkCtaClass, textLinkLabelClass } from "@/lib/styles";
 
 /* The address of this page is the customer's key to it, so it isn't indexed or passed to other sites. */
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -32,10 +35,12 @@ const headClass = "m-0 mb-4 font-display text-[12px] tracking-[0.16em] text-mute
 
 async function OrderDetails({ params }: { params: PageProps<"/order/[token]">["params"] }) {
   await connection();
-  const [order, site] = await Promise.all([params.then((p) => findPublicOrder(p.token)), getSite()]);
+  const { token } = await params;
+  const [order, site] = await Promise.all([findPublicOrder(token), getSite()]);
   if (!order) notFound();
   const at = ORDER_FLOW.indexOf(order.status);
   const open = at >= 0;
+  const canChange = order.canProve && (order.cancel || order.returns);
   const hello = `Hi Sangam Designs! This is about my order ${order.number}.`;
 
   return (
@@ -62,6 +67,18 @@ async function OrderDetails({ params }: { params: PageProps<"/order/[token]">["p
           ) : null}
         </section>
 
+        {order.requests.map((r) => (
+          <RequestStatus key={r.id} request={r} token={token} number={order.number} due={order.due} creditBack={order.creditSpent} />
+        ))}
+
+        {order.status === "cancelled" && order.creditSpent > 0 ? (
+          <section className="grid gap-4 rounded-[var(--card-radius)] bg-white p-[clamp(22px,3vw,36px)]">
+            <h2 className={`${headClass} mb-0!`}>Store credit</h2>
+            <p className="m-0 text-[15px] leading-[1.6] text-ink">The {formatPrice(order.creditSpent)} you paid with store credit is back on its code.</p>
+            <ShowCreditButton token={token} number={order.number} />
+          </section>
+        ) : null}
+
         {open && order.balance > 0 ? (
           <section className="rounded-[var(--card-radius)] bg-white p-[clamp(22px,3vw,36px)]">
             <h2 className={headClass}>Payment</h2>
@@ -82,8 +99,17 @@ async function OrderDetails({ params }: { params: PageProps<"/order/[token]">["p
           </section>
         ) : null}
 
+        {canChange ? (
+          <section className="grid gap-5 rounded-[var(--card-radius)] bg-white p-[clamp(22px,3vw,36px)]" aria-label="Change this order">
+            <OrderActions token={token} number={order.number} cancel={order.cancel} returns={order.returns && { until: formatDate(order.returns.until), pieces: order.returns.pieces }} cashPaid={order.cashPaid} creditPaid={order.creditPaid} />
+          </section>
+        ) : null}
+
         <section className="flex flex-wrap items-center gap-3 rounded-[var(--card-radius)] bg-white p-[clamp(22px,3vw,36px)]">
-          <p className="m-0 mr-auto text-[13px] text-steel">Questions about this order?</p>
+          <p className="m-0 mr-auto grid text-[13px] text-steel max-sm:w-full">
+            Questions about this order?
+            <Link href="/returns" className={textLinkCtaClass}><span className={textLinkLabelClass}>Cancellations and returns</span></Link>
+          </p>
           {site.whatsapp ? <a className={inkCtaClass} href={whatsappLink(site.whatsapp, hello)} target="_blank" rel="noreferrer">WhatsApp us</a> : null}
           <a className={site.whatsapp ? outlineCtaClass : inkCtaClass} href={`mailto:${site.email}?subject=${encodeURIComponent(`Order ${order.number}`)}&body=${encodeURIComponent(hello)}`}>Email us</a>
           <Link className={outlineCtaClass} href="/shop">Keep shopping</Link>
@@ -100,7 +126,7 @@ async function OrderDetails({ params }: { params: PageProps<"/order/[token]">["p
               </span>
               <span className="min-w-0">
                 <span className="block text-[13px] leading-snug font-medium wrap-anywhere">{i.name}</span>
-                <span className="text-[12px] text-muted">{i.sku} · {i.qty} × {formatPrice(i.price)}</span>
+                <span className="text-[12px] text-muted">{i.sku} · {i.qty} × {formatPrice(i.price)}{i.returned ? ` · ${i.returned === i.qty ? "returned" : `${i.returned} returned`}` : ""}</span>
               </span>
               <span className="text-[13px] font-semibold tabular-nums">{formatPrice(i.qty * i.price)}</span>
             </div>
@@ -109,10 +135,11 @@ async function OrderDetails({ params }: { params: PageProps<"/order/[token]">["p
         <dl className="mt-6 mb-0 grid gap-2 border-t border-line pt-4 text-[13px] [&_dd]:m-0 [&_dd]:tabular-nums [&_div]:flex [&_div]:justify-between [&_dt]:text-steel">
           <div><dt>Subtotal</dt><dd>{formatPrice(order.subtotal)}</dd></div>
           {order.discount ? <div><dt>Discount</dt><dd>−{formatPrice(order.discount)}</dd></div> : null}
-          <div><dt>Shipping</dt><dd>{order.shipping ? formatPrice(order.shipping) : order.status === "new" ? "To be confirmed" : "Free"}</dd></div>
+          {order.shipping || !order.isVoid ? <div><dt>Shipping</dt><dd>{order.shipping ? formatPrice(order.shipping) : order.status === "new" ? "To be confirmed" : "Free"}</dd></div> : null}
+          {order.returnedValue ? <div><dt>Returned</dt><dd>−{formatPrice(order.returnedValue)}</dd></div> : null}
           <div className="text-[16px] font-semibold"><dt className="text-ink!">Total</dt><dd>{formatPrice(order.total)}</dd></div>
-          {order.paid ? <div><dt>Paid</dt><dd>{formatPrice(order.paid)}</dd></div> : null}
-          {order.paid && order.balance > 0 ? <div><dt>Left to pay</dt><dd>{formatPrice(order.balance)}</dd></div> : null}
+          {order.paid ? <div><dt>Paid{order.creditPaid ? (order.cashPaid ? `, with ${formatPrice(order.creditPaid)} store credit` : " with store credit") : ""}</dt><dd>{formatPrice(order.paid)}</dd></div> : null}
+          {order.paid && order.balance > 0 && !order.isVoid ? <div><dt>Left to pay</dt><dd>{formatPrice(order.balance)}</dd></div> : null}
         </dl>
         {order.address.line ? (
           <div className="mt-6 border-t border-line pt-4 text-[13px] leading-[1.7] text-steel">

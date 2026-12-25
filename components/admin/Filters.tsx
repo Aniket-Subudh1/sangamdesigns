@@ -129,15 +129,16 @@ export function Pager({ page, pages, total, noun }: { page: number; pages: numbe
   );
 }
 
-/** Tabs that move between the pages of one area. */
-export function AreaTabs({ tabs }: { tabs: { href: string; label: string }[] }) {
+/** Tabs that move between the pages of one area. `counts` are things waiting on each page, by address. */
+export function AreaTabs({ tabs, counts = {} }: { tabs: { href: string; label: string }[]; counts?: Record<string, number> }) {
   const here = usePathname();
   const pathname = useMoving()?.pathname ?? here;
   return (
     <nav aria-label="Section" className="no-scrollbar flex w-fit max-w-full gap-1 overflow-x-auto rounded-xl border border-line bg-card p-1 shadow-card">
       {tabs.map((t) => (
-        <Link key={t.href} href={t.href} aria-current={pathname === t.href ? "page" : undefined} className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-3.5 text-[13px] font-medium text-steel hover:bg-band aria-[current]:bg-accent aria-[current]:text-on-accent">
+        <Link key={t.href} href={t.href} aria-current={pathname === t.href ? "page" : undefined} className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-lg px-3.5 text-[13px] font-medium text-steel hover:bg-band aria-[current]:bg-accent aria-[current]:text-on-accent">
           {t.label}
+          {counts[t.href] ? <span className="grid h-[18px] min-w-[18px] place-items-center rounded-full bg-stitch px-1 text-[11px] font-semibold text-card tabular-nums">{counts[t.href]}</span> : null}
         </Link>
       ))}
     </nav>

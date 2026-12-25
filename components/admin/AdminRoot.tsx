@@ -63,7 +63,7 @@ export function AdminRoot({ theme: initial, children }: { theme: Theme; children
           <div key={t.id} role={t.tone === "error" ? "alert" : "status"} className="flex animate-toast-in items-start gap-2.5 rounded-xl border border-line bg-card px-3.5 py-3 text-sm text-ink shadow-pop">
             {t.tone === "error" ? <CircleAlert size={18} className="mt-px shrink-0 text-danger" /> : <CircleCheck size={18} className="mt-px shrink-0 text-success" />}
             {t.href ? (
-              <a href={t.href} className="min-w-0 flex-1 text-ink underline-offset-2 hover:underline">{t.text}</a>
+              <a href={t.href} className="-my-2.5 min-w-0 flex-1 py-2.5 text-ink underline-offset-2 hover:underline">{t.text}</a>
             ) : (
               <span className="min-w-0 flex-1">{t.text}</span>
             )}

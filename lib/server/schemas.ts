@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { CHANNELS, ENQUIRY_STATUSES, EXPENSE_CATEGORIES, ORDER_STATUSES, PAYMENT_METHODS, PERMISSIONS, STOCK_REASONS } from "@/lib/admin/types";
+import { CANCEL_REASONS, CHANNELS, ENQUIRY_STATUSES, EXPENSE_CATEGORIES, MAX_REQUEST_PHOTOS, ORDER_STATUSES, PAYMENT_METHODS, PERMISSIONS, RETURN_REASONS, STOCK_REASONS, TEAM_RETURN_REASONS, WANTS } from "@/lib/admin/types";
 import { phoneKey } from "@/lib/india";
 
 /* Input rules for every form. The messages are shown to people as written. */
@@ -67,10 +67,14 @@ export const order = z.object({
   enquiryId: id.nullable(),
   /** Money received with the order. Refunds are only possible on an order that has been paid. */
   payment: payment.extend({ amount: rupees.min(1, "Enter an amount") }).nullable(),
+  /** "" = none. */
+  creditCode: text(20),
+  /** Set when this order replaces returned pieces, with the money that carries over. */
+  exchange: z.object({ requestId: id, amount: rupees.min(1, "Enter an amount") }).nullable(),
 });
 export type OrderFormInput = z.input<typeof order>;
 
-export const orderStatus = z.object({ id, to: keys(ORDER_STATUSES), restock: z.boolean().optional(), courier: text(80).optional(), tracking: text(120).optional(), note: text(300).optional() });
+export const orderStatus = z.object({ id, to: keys(ORDER_STATUSES).exclude(["returned"]), courier: text(80).optional(), tracking: text(120).optional(), note: text(300).optional() });
 export const orderPayment = payment.extend({ id });
 export const orderPaymentRemove = z.object({ id, paymentId: id });
 export const orderNote = z.object({ id, privateNotes: text(2000) });
@@ -88,10 +92,52 @@ export const checkout = z.object({
   notes: text(1000),
   /** What the shopper saw, so a price change is pointed out and not charged silently. */
   expectedTotal: z.number().int().min(0),
+  /** Store credit code, or "". */
+  creditCode: text(20),
+  expectedCredit: z.number().int().min(0),
   /** Hidden field that only bots fill in. */
   website: z.string().max(500),
 });
 export type CheckoutInput = z.input<typeof checkout>;
+export const creditCode = z.object({ code: required("Enter your store credit code", 20) });
+
+/* ---------- Cancellations and returns ---------- */
+
+const orderToken = z.string().regex(/^[\w-]{24}$/, "That order no longer exists.");
+const contact = required("Enter the phone number or email you ordered with", 200);
+const pieces = z.array(z.object({ itemId: id, qty: z.number().int().min(1, "At least 1").max(1000) })).min(1, "Choose at least one piece").max(100);
+
+export const findOrder = z.object({ number: required("Enter your order number", 30), contact });
+export const orderByToken = z.object({ token: orderToken });
+export const orderProof = z.object({ token: orderToken, contact });
+
+export const cancelRequest = z.object({ token: orderToken, contact, reason: keys(CANCEL_REASONS), message: text(1000), wants: keys(WANTS).exclude(["exchange"]), refundTo: text(300) });
+export type CancelRequestInput = z.input<typeof cancelRequest>;
+
+export const returnRequest = z.object({
+  token: orderToken,
+  contact,
+  items: pieces,
+  reason: keys(RETURN_REASONS),
+  message: text(1000),
+  photos: z.array(id).min(1, "Add a photo of the problem").max(MAX_REQUEST_PHOTOS, `Up to ${MAX_REQUEST_PHOTOS} photos`),
+  wants: keys(WANTS),
+  refundTo: text(300),
+  exchangeFor: text(200),
+});
+export type ReturnRequestInput = z.input<typeof returnRequest>;
+
+export const requestApprove = z.object({ id, approval: z.enum(["send", "keep"]), reply: text(1000) });
+export const requestDecline = z.object({ id, reply: required("Tell the customer why", 1000) });
+export const requestReceive = z.object({ id, restock: z.array(id).max(100) });
+export const requestSettle = z.discriminatedUnion("how", [
+  z.object({ how: z.literal("refund"), id, payment: payment.extend({ amount: rupees.min(1, "Enter an amount") }) }),
+  z.object({ how: z.literal("credit"), id, amount: rupees.min(1, "Enter an amount") }),
+  z.object({ how: z.literal("none"), id }),
+]);
+export type SettleInput = z.input<typeof requestSettle>;
+export const teamReturn = z.object({ orderId: id, items: pieces, reason: keys(TEAM_RETURN_REASONS), message: text(1000), wants: keys(WANTS), pieces: z.enum(["coming", "here", "kept"]), restock: z.array(id).max(100) });
+export type TeamReturnInput = z.input<typeof teamReturn>;
 
 /* ---------- Products and stock ---------- */
 
@@ -218,6 +264,8 @@ export const siteDetails = z.object({
   bankDetails: text(500),
   paymentNote: text(400),
   shippingNote: text(400),
+  returnDays: z.number("Enter a number of days").int("Use whole days").min(0, "This can't be negative").max(60, "60 days at most"),
+  returnNote: text(600),
 });
 export type SiteFormInput = z.input<typeof siteDetails>;
 

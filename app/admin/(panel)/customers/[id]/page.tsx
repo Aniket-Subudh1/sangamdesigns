@@ -2,6 +2,7 @@ import { IndianRupee, Mail, MapPin, MessageCircle, Phone, Plus, ShoppingBag, Wal
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { CopyButton } from "@/components/admin/CopyButton";
 import { CustomerDialogButton } from "@/components/admin/CustomerDialog";
 import { DeleteCustomerButton } from "@/components/admin/DeleteCustomerButton";
 import { buttonClass, Card, CardHead, Empty, Kpi, KpiStrip, OrderPill, Page, PageHead, PaymentPill, Thumb } from "@/components/admin/ui";
@@ -20,8 +21,8 @@ export const instant = false;
 export default async function CustomerPage({ params }: PageProps<"/admin/customers/[id]">) {
   const user = await requireUser("customers");
   const { id } = await params;
-  const { customers, orders } = await collections();
-  const [customer, stats, history] = await Promise.all([customers.findOne({ _id: id }), customerStats([id]).then((m) => m.get(id) ?? NO_STATS), orders.find({ customerId: id }).sort({ placedAt: -1 }).limit(100).toArray()]);
+  const { customers, orders, credits } = await collections();
+  const [customer, stats, history, unspent] = await Promise.all([customers.findOne({ _id: id }), customerStats([id]).then((m) => m.get(id) ?? NO_STATS), orders.find({ customerId: id }).sort({ placedAt: -1 }).limit(100).toArray(), credits.find({ customerId: id, left: { $gt: 0 } }).sort({ createdAt: 1 }).toArray()]);
   if (!customer) notFound();
   const seesOrders = can(user, "orders");
   const line = "flex items-start gap-2.5 text-sm text-steel";
@@ -75,6 +76,21 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
             <Empty icon={ShoppingBag} title="No orders yet" />
           )}
         </Card>
+        <div className="grid gap-4">
+        {unspent.length ? (
+          <Card>
+            <CardHead title="Store credit" detail={`${formatPrice(unspent.reduce((n, c) => n + c.left, 0))} not spent yet`} />
+            <ul className="m-0 grid list-none gap-1 px-4 pb-4 sm:px-5">
+              {unspent.map((c) => (
+                <li key={c._id} className="flex min-h-10 items-center gap-1 text-sm">
+                  {/* Anyone with a code can spend it, so it needs access to orders. */}
+                  {seesOrders ? <><span className="font-medium text-ink">{c.code}</span> <CopyButton text={c.code} label="Copy the code" /></> : <span className="text-steel">From order {c.fromOrderNumber}</span>}
+                  <span className="ml-auto font-semibold tabular-nums">{formatPrice(c.left)}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
         <Card>
           <CardHead title="Details" />
           <div className="grid gap-3 px-4 pb-5 pointer-coarse:gap-1 sm:px-5">
@@ -104,6 +120,7 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
             ) : null}
           </div>
         </Card>
+        </div>
       </div>
     </Page>
   );

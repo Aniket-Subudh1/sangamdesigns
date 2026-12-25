@@ -42,6 +42,8 @@ export function Footer({ tree, site }: { tree: CategoryNode[]; site: SiteContent
                 <Link href="/zero-waste" className={linkClass}>Zero waste</Link>
                 <Link href="/about" className={linkClass}>About</Link>
                 <Link href="/contact" className={linkClass}>Contact & custom orders</Link>
+                <Link href="/order" className={linkClass}>Find my order</Link>
+                <Link href="/returns" className={linkClass}>Cancellations & returns</Link>
               </nav>
             </div>
             <div className="col-span-2 sm:col-span-1">

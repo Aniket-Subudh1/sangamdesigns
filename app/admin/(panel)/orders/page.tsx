@@ -1,7 +1,8 @@
 import { Download, Plus, ShoppingBag } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DateFilter, Pager, SearchFilter, SelectFilter, TabFilter } from "@/components/admin/Filters";
+import { AreaTabs, DateFilter, Pager, SearchFilter, SelectFilter, TabFilter } from "@/components/admin/Filters";
+import { ORDER_TABS as AREA_TABS } from "@/components/admin/tabs";
 import { buttonClass, Card, Empty, OrderPill, Page, PageHead, PaymentPill, plural, Thumb } from "@/components/admin/ui";
 import { CHANNELS, labelOf, PAYMENT_STATES } from "@/lib/admin/types";
 import { formatDateTime } from "@/lib/dates";
@@ -10,6 +11,7 @@ import { requireUser } from "@/lib/server/auth";
 import { collections } from "@/lib/server/db";
 import { countTabs, readPage } from "@/lib/server/lists";
 import { ORDER_TABS, orderFilter, orderTab } from "@/lib/server/order-list";
+import { NEEDS_US } from "@/lib/server/request-list";
 
 export const metadata: Metadata = { title: "Orders" };
 
@@ -21,7 +23,8 @@ export const instant = false;
 export default async function OrdersPage({ searchParams }: PageProps<"/admin/orders">) {
   await requireUser("orders");
   const params = await searchParams;
-  const { orders } = await collections();
+  const { orders, requests } = await collections();
+  const askingUs = requests.countDocuments({ status: { $in: NEEDS_US } });
   const base = orderFilter(params);
   const tab = orderTab(params);
   const counting = countTabs(orders, base, ORDER_TABS);
@@ -37,7 +40,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
         .limit(SIZE)
         .toArray(),
   );
-  const counts = await counting;
+  const [counts, waiting] = await Promise.all([counting, askingUs]);
   const filtered = Object.keys(base).length > 0 || tab.key !== "";
   const query = new URLSearchParams(Object.entries(params).flatMap(([k, v]) => (typeof v === "string" && k !== "page" ? [[k, v]] : []))).toString();
 
@@ -53,6 +56,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           <Plus size={16} /> New order
         </Link>
       </PageHead>
+      <AreaTabs tabs={AREA_TABS} counts={{ "/admin/orders/requests": waiting }} />
       <Card className="overflow-hidden">
         <div className="grid gap-3 p-4 sm:px-5">
           <div className="flex flex-wrap items-center gap-2">

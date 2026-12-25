@@ -29,7 +29,7 @@ export function Toaster() {
                 {t.action.label}
               </button>
             ) : null}
-            <button className="grid size-7 place-items-center rounded-full text-white/70 hover:text-white" onClick={() => dismissToast(t.id)} aria-label="Dismiss">
+            <button className="-my-2 -mr-1.5 grid size-10 place-items-center rounded-full text-white/70 hover:text-white" onClick={() => dismissToast(t.id)} aria-label="Dismiss">
               <X size={14} />
             </button>
           </div>

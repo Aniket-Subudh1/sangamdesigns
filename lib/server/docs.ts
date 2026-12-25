@@ -1,5 +1,5 @@
 import type { Binary } from "mongodb";
-import type { Channel, EnquiryStatus, ExpenseCategory, OrderStatus, PaymentMethod, PaymentState, Permission, Role, StockReason } from "@/lib/admin/types";
+import type { Channel, EnquiryStatus, ExpenseCategory, OrderStatus, PaidBy, PaymentMethod, PaymentState, Permission, RequestKind, RequestReason, RequestStatus, Role, StockReason, Wants } from "@/lib/admin/types";
 import type { Category, HomeContent, SiteContent, Swatch } from "@/lib/types";
 
 /* Shapes stored in MongoDB. Ids are strings so they pass to the browser unchanged. */
@@ -67,8 +67,14 @@ export type OrderItem = {
   qty: number;
   price: number;
   cost: number | null;
+  /** How many came back, and how many of those went back into stock. */
+  returned?: number;
+  restocked?: number;
+  /** How many were paid back but stayed with the customer. */
+  paidBack?: number;
 };
-export type Payment = { id: string; amount: number; method: PaymentMethod; reference: string; note: string; at: Date; by: string };
+/** For store credit, `reference` is the code. `requestId` is set when it settled a cancellation or return. */
+export type Payment = { id: string; amount: number; method: PaidBy; reference: string; note: string; at: Date; by: string; requestId?: string };
 export type OrderCustomer = { name: string; phone: string; email: string };
 export type OrderAddress = { line: string; city: string; state: string; pin: string };
 export type OrderEvent = { at: Date; by: string; text: string };
@@ -84,6 +90,8 @@ export type OrderDoc = {
   subtotal: number;
   discount: number;
   shipping: number;
+  /** Taken off the total for pieces that came back. */
+  returnedValue?: number;
   total: number;
   payments: Payment[];
   paid: number;
@@ -101,8 +109,69 @@ export type OrderDoc = {
   timeline: OrderEvent[];
   enquiryId: string | null;
   placedAt: Date;
+  /** Starts the days a customer has to ask for a return. */
+  deliveredAt?: Date | null;
   createdBy: string;
   updatedAt: Date;
+};
+
+export type RequestItem = Pick<OrderItem, "sku" | "name" | "image" | "qty" | "price"> & { itemId: string };
+/** How a cancellation or return ended. */
+export type RequestOutcome = {
+  how: "refund" | "credit" | "exchange" | "none";
+  amount: number;
+  /** The payment reference, or the store credit code. */
+  reference: string;
+  /** The order that replaced the returned pieces. */
+  orderId: string | null;
+  orderNumber: string | null;
+  at: Date;
+};
+export type RequestDoc = {
+  _id: string;
+  kind: RequestKind;
+  source: "customer" | "team";
+  orderId: string;
+  orderNumber: string;
+  customer: OrderCustomer;
+  /** The pieces coming back. Empty for a cancellation, which is always the whole order. */
+  items: RequestItem[];
+  reason: RequestReason;
+  message: string;
+  /** Ids in requestPhotos. */
+  photos: string[];
+  wants: Wants;
+  /** UPI ID or bank details. Deleted once the request is closed. */
+  refundTo: string;
+  /** The piece they'd like instead. */
+  exchangeFor: string;
+  status: RequestStatus;
+  /** An order can only have one open request. */
+  open: boolean;
+  /** The team's answer, shown to the customer. */
+  reply: string;
+  outcome: RequestOutcome | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+/** Customers' photos of a problem. Kept here and not in the shared photo storage, so only the customer and the team can open them. */
+export type RequestPhotoDoc = { _id: string; orderId: string; /** null until the request is sent. */ requestId: string | null; data: Binary; createdAt: Date };
+
+export type CreditDoc = {
+  _id: string;
+  code: string;
+  amount: number;
+  left: number;
+  customerId: string | null;
+  name: string;
+  fromOrderId: string;
+  fromOrderNumber: string;
+  /** The payment entry that turned money into this credit. */
+  paymentId: string;
+  /** Where it was spent. A negative amount went back on the code. */
+  uses: { at: Date; orderId: string; orderNumber: string; amount: number }[];
+  createdAt: Date;
+  by: string;
 };
 
 export type CustomerDoc = {

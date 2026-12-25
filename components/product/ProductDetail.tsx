@@ -261,6 +261,15 @@ export function ProductDetail({
                   { title: "Details", content: <p className="m-0">{product.description} {product.patterns.length ? `Patterns: ${product.patterns.join(", ")}.` : ""}</p> },
                   { title: "Size & made-to-order", content: <p className="m-0">{product.dimensionsIn ? `Measures ${formatDimensions(product.dimensionsIn)}. ` : ""}Handmade pieces can vary slightly. Want it in another size or colourway? We make pieces in any size on request — just ask.</p> },
                   { title: "Care", content: <p className="m-0">Wash gently in cold water, separately for the first wash. Dry in shade and iron on the reverse.</p> },
+                  {
+                    title: "Cancellations & returns",
+                    content: (
+                      <p className="m-0">
+                        Cancel any time before we pack your order. {site.returnDays > 0 ? `If a piece arrives damaged, faulty or isn't what you ordered, tell us within ${site.returnDays === 1 ? "1 day" : `${site.returnDays} days`}. ` : ""}
+                        <Link className="underline" href="/returns">Read more</Link>
+                      </p>
+                    ),
+                  },
                   { title: "Questions", content: <p className="m-0">Message us on Instagram <a className="underline" href={site.instagramUrl} target="_blank" rel="noreferrer">@{site.instagramHandle}</a> or email <a className="underline" href={`mailto:${site.email}`}>{site.email}</a>, quoting {product.skus[0]}.</p> },
                 ]}
               />

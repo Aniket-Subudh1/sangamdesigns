@@ -23,6 +23,8 @@ export default async function SiteDetailsPage() {
     bankDetails: s.bankDetails,
     paymentNote: s.paymentNote,
     shippingNote: s.shippingNote,
+    returnDays: s.returnDays,
+    returnNote: s.returnNote,
   };
   return <SiteDetailsForm key={JSON.stringify(initial)} initial={initial} />;
 }

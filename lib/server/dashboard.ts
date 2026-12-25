@@ -85,9 +85,10 @@ function orderTotals(orders: Collection<OrderDoc>, now: Date) {
 export async function workOverview(user: AdminUser) {
   const c = await collections();
   const seesOrders = can(user, "orders");
-  const [totals, recent, newEnquiries, [inShop, low, soldOut, unpriced, noPhoto]] = await Promise.all([
+  const [totals, recent, [toAnswer, refunds], newEnquiries, [inShop, low, soldOut, unpriced, noPhoto]] = await Promise.all([
     seesOrders ? orderTotals(c.orders, new Date()) : null,
     seesOrders ? c.orders.find().sort({ placedAt: -1, _id: -1 }).limit(6).toArray() : [],
+    seesOrders ? countTabs(c.requests, { open: true }, [{ filter: { status: "new" } }, { filter: { status: "refund" } }]) : [0, 0],
     can(user, "enquiries") ? c.enquiries.countDocuments({ status: "new" }) : 0,
     countTabs(c.products, IN_SHOP, SHOP_COUNTS),
   ]);
@@ -101,6 +102,8 @@ export async function workOverview(user: AdminUser) {
     owed: { amount: owed?.amount ?? 0, orders: owed?.n ?? 0 },
     recent,
     month: { total: pay?.total ?? 0, paid: pay?.paid ?? 0, orders: pay?.n ?? 0, delivered: pay?.delivered ?? 0 },
+    toAnswer,
+    refunds,
     newEnquiries,
     inShop,
     low: can(user, "stock") ? low : 0,

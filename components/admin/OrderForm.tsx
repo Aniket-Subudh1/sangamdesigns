@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import type { CustomerChoice } from "@/app/admin/api/pick-customers/route";
 import { saveOrder } from "@/app/admin/actions/orders";
+import { lookUpCredit } from "@/app/admin/actions/requests";
 import { type Channel, CHANNELS, labelOf, PAYMENT_METHODS, type PaymentMethod } from "@/lib/admin/types";
 import { formatPrice } from "@/lib/format";
 import { INDIAN_STATES } from "@/lib/india";
@@ -22,7 +23,7 @@ export type OrderDraft = Omit<OrderFormInput, "items" | "payment"> & { items: Dr
 const readCustomers = (body: unknown) => (body as { customers: CustomerChoice[] }).customers;
 const body = "grid gap-4 px-4 pb-5 sm:px-5";
 
-export function OrderForm({ initial, number, paid = 0, today }: { initial: OrderDraft; number?: string; paid?: number; today: string }) {
+export function OrderForm({ initial, number, paid = 0, today, from }: { initial: OrderDraft; number?: string; paid?: number; today: string; /** The order whose pieces this one replaces. */ from?: { id: string; number: string } }) {
   const router = useRouter();
   const [v, setV] = useState(initial);
   const [picking, setPicking] = useState(false);
@@ -45,6 +46,12 @@ export function OrderForm({ initial, number, paid = 0, today }: { initial: Order
 
   const subtotal = v.items.reduce((sum, i) => sum + i.qty * (i.price ?? 0), 0);
   const total = subtotal - v.discount + v.shipping;
+  const [credit, setCredit] = useState<{ code: string; left: number } | null>(null);
+  const [code, setCode] = useState("");
+  const looking = useSave();
+  const carried = v.exchange?.amount ?? credit?.left ?? 0;
+  const covered = Math.min(carried, Math.max(0, total));
+  const toPay = total - covered;
   const picked = new Map<string, number>();
   for (const i of v.items) if (i.productId) picked.set(i.productId, (picked.get(i.productId) ?? 0) + i.qty);
 
@@ -58,6 +65,7 @@ export function OrderForm({ initial, number, paid = 0, today }: { initial: Order
         saveOrder({
           ...v,
           items: v.items.map((i) => ({ id: i.id, productId: i.productId, name: i.name, sku: i.sku, qty: i.qty, price: i.price ?? undefined })),
+          creditCode: credit?.code ?? "",
           payment: !v.id && takePayment && amount ? { amount, method, reference, note: "", at: v.placedOn ?? undefined } : null,
         }),
       { success: ({ number: n }) => (v.id ? `Order ${n} saved` : `Order ${n} created`), done: ({ id }) => router.push(`/admin/orders/${id}`) },
@@ -72,7 +80,7 @@ export function OrderForm({ initial, number, paid = 0, today }: { initial: Order
       }}
     >
       <Page>
-        <PageHead back={v.id ? { href: `/admin/orders/${v.id}`, label: `Order ${number}` } : { href: "/admin/orders", label: "Orders" }} title={v.id ? `Edit order ${number}` : "New order"} detail={v.id ? "Stock changes with the items you add or remove" : "Saving takes the pieces out of stock"} />
+        <PageHead back={v.id ? { href: `/admin/orders/${v.id}`, label: `Order ${number}` } : from ? { href: `/admin/orders/${from.id}`, label: `Order ${from.number}` } : { href: "/admin/orders", label: "Orders" }} title={v.id ? `Edit order ${number}` : from ? "Exchange order" : "New order"} detail={v.id ? "Stock changes with the items you add or remove" : from ? `Replaces what came back from ${from.number}. Saving takes the new pieces out of stock.` : "Saving takes the pieces out of stock"} />
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] [&>*]:min-w-0">
           <div className="grid gap-4">
             <Card>
@@ -197,7 +205,41 @@ export function OrderForm({ initial, number, paid = 0, today }: { initial: Order
                     <span className="text-lg">{formatPrice(total)}</span>
                   </Line>
                   {paid ? <Line label="Already paid">{formatPrice(paid)}</Line> : null}
+                  {carried ? (
+                    <>
+                      <Line label={from ? `From order ${from.number}` : `Store credit ${credit?.code}`}>−{formatPrice(covered)}</Line>
+                      <Line label="Left to pay" strong>{formatPrice(toPay)}</Line>
+                      {carried > covered ? <p className="m-0 mt-1 text-xs text-muted">{formatPrice(carried - covered)} {from ? "stays as store credit for them." : "stays on the code."}</p> : null}
+                    </>
+                  ) : null}
                 </div>
+                {!v.id && !from ? (
+                  credit ? (
+                    <button type="button" className={cn(buttonClass("ghost", "sm"), "w-fit")} onClick={() => setCredit(null)}>
+                      <Trash2 size={14} /> Remove store credit
+                    </button>
+                  ) : (
+                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                      <TextField
+                        label="Store credit code (optional)"
+                        value={code}
+                        onChange={setCode}
+                        maxLength={20}
+                        autoComplete="off"
+                        error={looking.errors.creditCode}
+                        onKeyDown={(e) => {
+                          /* Enter checks the code and doesn't create the order. */
+                          if (e.key !== "Enter") return;
+                          e.preventDefault();
+                          if (code.trim()) looking.save(() => lookUpCredit({ code }), { done: setCredit });
+                        }}
+                      />
+                      <button type="button" className={cn(buttonClass("secondary"), "mt-[26px]")} disabled={looking.pending || !code.trim()} onClick={() => looking.save(() => lookUpCredit({ code }), { done: setCredit })}>
+                        {looking.pending ? <Spinner /> : null} Apply
+                      </button>
+                    </div>
+                  )
+                ) : null}
                 {!v.id ? (
                   <div className="grid gap-4 border-t border-line pt-4">
                     <Switch
@@ -205,7 +247,7 @@ export function OrderForm({ initial, number, paid = 0, today }: { initial: Order
                       checked={takePayment}
                       onChange={(on) => {
                         setTakePayment(on);
-                        if (on && amount === null) setAmount(total > 0 ? total : null);
+                        if (on && amount === null) setAmount(toPay > 0 ? toPay : null);
                       }}
                     />
                     {takePayment ? (
@@ -215,7 +257,7 @@ export function OrderForm({ initial, number, paid = 0, today }: { initial: Order
                           <SelectField label="Paid by" value={method} onChange={(x) => setMethod(x as PaymentMethod)} options={PAYMENT_METHODS} />
                         </div>
                         <TextField label="Reference (optional)" value={reference} onChange={setReference} placeholder={`${labelOf(PAYMENT_METHODS, method)} number or note`} />
-                        {amount !== null && amount < total ? <Notice tone="warning">{formatPrice(total - amount)} will be left to pay.</Notice> : null}
+                        {amount !== null && amount < toPay ? <Notice tone="warning">{formatPrice(toPay - amount)} will be left to pay.</Notice> : null}
                       </>
                     ) : null}
                   </div>

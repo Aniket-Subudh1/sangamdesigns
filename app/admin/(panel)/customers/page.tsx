@@ -36,7 +36,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
       .aggregate<CustomerDoc & CustomerStats>([
       { $match: filter },
       { $lookup: { from: "orders", localField: "_id", foreignField: "customerId", pipeline: [{ $match: { status: { $nin: VOID_STATUSES } } }, { $project: { total: 1, balance: 1, placedAt: 1 } }], as: "sales" } },
-      { $set: { orders: { $size: "$sales" }, spent: { $sum: "$sales.total" }, balance: { $sum: "$sales.balance" }, lastOrderAt: { $max: "$sales.placedAt" }, recent: { $ifNull: [{ $max: "$sales.placedAt" }, "$createdAt"] } } },
+      { $set: { orders: { $size: "$sales" }, spent: { $sum: "$sales.total" }, balance: { $sum: { $map: { input: "$sales.balance", in: { $max: ["$$this", 0] } } } }, lastOrderAt: { $max: "$sales.placedAt" }, recent: { $ifNull: [{ $max: "$sales.placedAt" }, "$createdAt"] } } },
       { $unset: "sales" },
       { $sort: { ...sort, _id: 1 } },
       { $skip: skip },

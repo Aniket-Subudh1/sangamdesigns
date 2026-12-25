@@ -10,6 +10,7 @@
     "lint": "eslint",
     "test": "tsx --conditions=react-server --test tests/*.test.mts",
     "db:import": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/import.ts",
+    "db:indexes": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/indexes.ts",
     "photos:move": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/move-photos.ts",
     "photos:sizes": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/photo-sizes.ts",
     "admin:create": "tsx --conditions=react-server --env-file-if-exists=.env.local scripts/create-admin.ts"

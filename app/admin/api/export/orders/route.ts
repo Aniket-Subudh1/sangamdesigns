@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     .sort({ placedAt: -1 })
     .limit(MAX_ROWS + 1)
     .toArray();
-  const head = ["Order", "Date", "Status", "Channel", "Customer", "Phone", "Email", "Address", "City", "State", "PIN", "Items", "Pieces", "Subtotal", "Discount", "Shipping", "Total", "Paid", "Balance", "Payment", "Courier", "Tracking"];
+  const head = ["Order", "Date", "Status", "Channel", "Customer", "Phone", "Email", "Address", "City", "State", "PIN", "Items", "Pieces", "Pieces returned", "Subtotal", "Discount", "Shipping", "Returned", "Total", "Paid", "Balance", "Payment", "Courier", "Tracking"];
   const rows = docs.slice(0, MAX_ROWS).map((o): (string | number)[] => [
     o.number,
     istDay(o.placedAt),
@@ -48,9 +48,11 @@ export async function GET(request: NextRequest) {
     o.address.pin,
     o.items.map((i) => `${i.sku} ${i.name} x${i.qty}`).join("; "),
     o.items.reduce((n, i) => n + i.qty, 0),
+    o.items.reduce((n, i) => n + (i.returned ?? 0), 0),
     o.subtotal,
     o.discount,
     o.shipping,
+    o.returnedValue ?? 0,
     o.total,
     o.paid,
     o.balance,

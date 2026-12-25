@@ -33,6 +33,19 @@ Then run `npm run photos:sizes`. It stores each photo in the smaller sizes the p
 
 Without `MONGODB_URI` the shop still runs, using the files in `data/`, and orders go by email or Instagram.
 
+## Cancellations, returns and store credit
+
+After updating a shop that already has a database, run `npm run db:indexes` once. It adds the indexes these need, changes no records, and is safe to run again. The new indexes also allow only one open request per order, and delete photos a customer added but never sent.
+
+- Customers cancel an order themselves until it's packed. After that, or for a made-to-order piece, it's a request the team answers.
+- Customers can return damaged, faulty or wrong pieces for the number of days in Website → Contact and payment (0 turns returns off). The team can take back anything, at any time.
+- Requests are in Orders → Cancellations and returns, and on the order itself. Money is always sent by hand; the panel only records it.
+- Customers' photos stay in the database (`requestPhotos`), not the bucket, and open only from that customer's order page or for a signed-in team member who can see orders.
+- Bank and UPI details are deleted as soon as a request is closed.
+- Store credit isn't money, so reports leave it out of money received and refunded.
+
+The rules are in `lib/server/requests.ts` and `lib/server/credits.ts`.
+
 ## Tests
 
 `npm test` needs a local MongoDB running as a replica set on port 27117 (or set `TEST_MONGODB_URI`). It never uses the live database.

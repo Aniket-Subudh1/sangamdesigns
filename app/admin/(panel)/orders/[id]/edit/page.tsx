@@ -5,6 +5,7 @@ import { EDITABLE_STATUSES } from "@/lib/admin/types";
 import { istDay } from "@/lib/dates";
 import { requireUser } from "@/lib/server/auth";
 import { collections } from "@/lib/server/db";
+import { hasReturns } from "@/lib/server/orders";
 
 export const metadata: Metadata = { title: "Edit order" };
 
@@ -16,7 +17,7 @@ export default async function EditOrderPage({ params }: PageProps<"/admin/orders
   const { orders, products } = await collections();
   const order = await orders.findOne({ _id: id });
   if (!order) notFound();
-  if (!EDITABLE_STATUSES.includes(order.status)) redirect(`/admin/orders/${id}`);
+  if (!EDITABLE_STATUSES.includes(order.status) || hasReturns(order)) redirect(`/admin/orders/${id}`);
   const docs = await products.find({ _id: { $in: order.items.flatMap((i) => (i.productId ? [i.productId] : [])) } }).toArray();
   const stock = new Map(docs.map((p) => [p._id, p.stock]));
   const held = new Map<string, number>();
@@ -39,6 +40,8 @@ export default async function EditOrderPage({ params }: PageProps<"/admin/orders
         privateNotes: order.privateNotes,
         placedOn: istDay(order.placedAt),
         enquiryId: order.enquiryId,
+        creditCode: "",
+        exchange: null,
       }}
     />
   );

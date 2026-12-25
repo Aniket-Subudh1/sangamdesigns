@@ -10,6 +10,7 @@ process.env.MONGODB_DB = `sangamdesigns_test_${process.pid}`;
 
 const { collections, getClient, getDb, newId, ensureIndexes } = await import("@/lib/server/db");
 const { createOrder, updateOrder, changeStatus, recordPayment, removePayment, settle } = await import("@/lib/server/orders");
+const { returnByTeam } = await import("@/lib/server/requests");
 const { adjustStock } = await import("@/lib/server/stock");
 const { customerStats } = await import("@/lib/server/customers");
 const users = await import("@/lib/server/users");
@@ -35,11 +36,14 @@ const base = {
   customer: { name: "Asha", phone: "+91 98765 43210", email: "" }, address: { line: "1 Road", city: "Puri", state: "Odisha", pin: "752001" },
 };
 const line = (productId: string, qty = 1, extra = {}) => ({ productId, qty, ...extra });
+/** Everything on the order came back. */
+const comesBack = (order: { _id: string; items: { id: string; qty: number }[] }, restock: boolean) =>
+  returnByTeam(order._id, { items: order.items.map((i) => ({ itemId: i.id, qty: i.qty })), reason: "other", message: "", wants: "refund", pieces: "here", restock: restock ? order.items.map((i) => i.id) : [] }, actor);
 const stockOf = async (id: string) => (await c.products.findOne({ _id: id }))!.stock;
 
 before(ensureIndexes);
 beforeEach(async () => {
-  for (const name of ["products", "orders", "customers", "stockMoves", "users", "sessions", "rateLimits", "expenses", "counters"] as const) await c[name].deleteMany({});
+  for (const name of ["products", "orders", "customers", "stockMoves", "users", "sessions", "rateLimits", "expenses", "counters", "requests", "credits"] as const) await c[name].deleteMany({});
 });
 after(async () => {
   const db = await getDb();
@@ -117,14 +121,18 @@ test("a return only restocks when asked, and never double-restocks", async () =>
   const one = await createOrder({ ...base, items: [line(p._id)] }, actor);
   const two = await createOrder({ ...base, items: [line(p._id)] }, actor);
   for (const o of [one, two]) await changeStatus(o._id, "delivered", {}, actor);
-  await changeStatus(one._id, "returned", { restock: false }, actor);
+  await comesBack(one, false);
   assert.equal(await stockOf(p._id), 0);
-  await changeStatus(two._id, "returned", { restock: true }, actor);
+  await comesBack(two, true);
   assert.equal(await stockOf(p._id), 1);
   /* `one` never went back into stock, so reopening it takes nothing. */
   await changeStatus(one._id, "confirmed", {}, actor);
   assert.equal(await stockOf(p._id), 1);
   await assert.rejects(changeStatus(one._id, "returned", {}, actor), /can't be marked/);
+  await assert.rejects(comesBack(one, true), /has been shipped/);
+  /* `two` did, so its piece is taken again. */
+  await changeStatus(two._id, "confirmed", {}, actor);
+  assert.equal(await stockOf(p._id), 0);
 });
 
 test("part payments, refunds and limits", async () => {
@@ -242,15 +250,20 @@ test("a price change while someone is checking out is never charged silently", a
   assert.equal((await createOrder({ ...base, items: [line(p._id)] }, actor, { website: true, expectedTotal: 1200 })).total, 1200);
 });
 
-test("cancelled and returned orders take no more money, but can be refunded", async () => {
+test("cancelled and returned orders take no more money, and a waiting refund isn't sent twice", async () => {
   const payment = (amount: number) => ({ amount, method: "upi" as const, reference: "", note: "" });
   for (const end of ["cancelled", "returned"] as const) {
     const p = await addProduct();
     const order = await createOrder({ ...base, items: [line(p._id)], payment: payment(400) }, actor);
-    if (end === "returned") for (const step of ["packed", "shipped", "delivered"] as const) await changeStatus(order._id, step, {}, actor);
-    await changeStatus(order._id, end, { restock: true }, actor);
+    if (end === "returned") {
+      for (const step of ["packed", "shipped", "delivered"] as const) await changeStatus(order._id, step, {}, actor);
+      await comesBack(order, true);
+      await assert.rejects(recordPayment(order._id, payment(-400), actor), /isn't sent twice/);
+    } else {
+      await changeStatus(order._id, "cancelled", {}, actor);
+      assert.equal((await recordPayment(order._id, payment(-400), actor)).paid, 0);
+    }
     await assert.rejects(recordPayment(order._id, payment(100), actor), /can't take a payment/);
-    assert.equal((await recordPayment(order._id, payment(-400), actor)).paid, 0);
   }
 });
 

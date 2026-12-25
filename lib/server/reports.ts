@@ -1,5 +1,5 @@
 import "server-only";
-import { type Channel, type ExpenseCategory, VOID_STATUSES } from "@/lib/admin/types";
+import { type Channel, CREDIT, type ExpenseCategory, keptQty, VOID_STATUSES } from "@/lib/admin/types";
 import { addDays, addMonths, daysBetween, istDay, istStart, monthStart } from "@/lib/dates";
 import { collections } from "./db";
 import type { OrderDoc } from "./docs";
@@ -26,7 +26,7 @@ export function within(rows: SaleRow[], range: Range) {
 }
 
 export function summarise(rows: SaleRow[]) {
-  return { orders: rows.length, sales: rows.reduce((s, o) => s + o.total, 0), pieces: rows.reduce((s, o) => s + o.items.reduce((n, i) => n + i.qty, 0), 0) };
+  return { orders: rows.length, sales: rows.reduce((s, o) => s + o.total, 0), pieces: rows.reduce((s, o) => s + o.items.reduce((n, i) => n + keptQty(i), 0), 0) };
 }
 
 /** One entry per day for short periods, one per month for long ones. */
@@ -50,6 +50,9 @@ export function salesByDay(rows: SaleRow[], range: Range) {
   return { unit, points: keys.map((key) => ({ key, value: totals.get(key) ?? 0 })) };
 }
 
+/** Payments in a period. Store credit isn't money, so it's left out. */
+export const moneyMoved = (range: Range) => ({ "payments.at": between(range), "payments.method": { $ne: CREDIT } });
+
 /** Payments received (less refunds), by the day the money moved. */
 export async function moneyIn(range: Range) {
   const { orders } = await collections();
@@ -57,7 +60,7 @@ export async function moneyIn(range: Range) {
     .aggregate<{ received: number; refunded: number }>([
       { $match: { "payments.at": between(range) } },
       { $unwind: "$payments" },
-      { $match: { "payments.at": between(range) } },
+      { $match: moneyMoved(range) },
       {
         $group: {
           _id: null,
@@ -88,7 +91,7 @@ export async function cashSeries(range: Range) {
       .aggregate<{ _id: string; amount: number }>([
         { $match: { "payments.at": between(range) } },
         { $unwind: "$payments" },
-        { $match: { "payments.at": between(range) } },
+        { $match: moneyMoved(range) },
         { $group: { _id: keyOf("$payments.at"), amount: { $sum: "$payments.amount" } } },
       ])
       .toArray(),
@@ -118,13 +121,15 @@ export function salesReport(rows: SaleRow[], names: Map<string, string>) {
   for (const order of rows) {
     add(channels, order.channel satisfies Channel, order.channel, order.total, 1);
     for (const item of order.items) {
-      const amount = item.qty * item.price;
-      add(categories, item.category, item.category === "custom" ? "Custom orders" : (names.get(item.category) ?? item.category), amount, item.qty);
-      add(pieces, item.productId ?? `custom:${item.name}`, item.name, amount, item.qty);
-      if (item.cost === null) withoutCost += item.qty;
+      const qty = keptQty(item);
+      if (!qty) continue;
+      const amount = qty * item.price;
+      add(categories, item.category, item.category === "custom" ? "Custom orders" : (names.get(item.category) ?? item.category), amount, qty);
+      add(pieces, item.productId ?? `custom:${item.name}`, item.name, amount, qty);
+      if (item.cost === null) withoutCost += qty;
       else {
         soldWithCost += amount;
-        costOfSold += item.cost * item.qty;
+        costOfSold += item.cost * qty;
       }
     }
   }

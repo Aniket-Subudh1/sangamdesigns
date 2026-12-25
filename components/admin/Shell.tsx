@@ -37,7 +37,12 @@ import { useMoving, useMovingWatch } from "./moving";
 import { Avatar, buttonClass, cn } from "./ui";
 
 type BadgeKey = "orders" | "enquiries" | "stock";
-export type Badges = Record<BadgeKey, number> & { latest: { id: string; number: string; name: string } | null };
+export type Badges = Record<BadgeKey, number> & {
+  /** Cancellations and returns waiting on the team. */
+  requests: number;
+  latest: { id: string; number: string; name: string } | null;
+  latestRequest: { id: string; orderId: string; text: string } | null;
+};
 type NavItem = { href: string; label: string; icon: LucideIcon; access: Access; badge?: BadgeKey };
 
 const MAIN: NavItem[] = [
@@ -62,11 +67,12 @@ function isActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-/** Counts for the menu, checked every minute while the tab is open and after each save. New website orders also show a message. */
+/** Counts for the menu, checked every minute while the tab is open and after each save. New website orders and requests also show a message. */
 function useBadges(initial: Badges) {
   const { notify } = useAdmin();
   const [badges, setBadges] = useState(initial);
   const lastOrder = useRef(initial.latest?.id ?? null);
+  const lastRequest = useRef(initial.latestRequest?.id ?? null);
   useEffect(() => {
     let live = true;
     const check = async () => {
@@ -80,6 +86,10 @@ function useBadges(initial: Badges) {
         if (next.latest && next.latest.id !== lastOrder.current) {
           lastOrder.current = next.latest.id;
           notify(`New website order ${next.latest.number} from ${next.latest.name}`, "success", `/admin/orders/${next.latest.id}`);
+        }
+        if (next.latestRequest && next.latestRequest.id !== lastRequest.current) {
+          lastRequest.current = next.latestRequest.id;
+          notify(next.latestRequest.text, "success", `/admin/orders/${next.latestRequest.orderId}`);
         }
       } catch {
         /* Offline: the next check will catch up. */
@@ -190,12 +200,13 @@ export function Shell({ user, badges: initial, collapsed: startCollapsed, childr
   const [more, setMore] = useState(false);
   const main = MAIN.filter((i) => can(user, i.access));
   const manage = MANAGE.filter((i) => can(user, i.access));
-  const countOf = (item: NavItem) => (item.badge ? badges[item.badge] : 0);
+  const countOf = (item: NavItem) => (item.badge ? badges[item.badge] + (item.badge === "orders" ? badges.requests : 0) : 0);
   const waiting = [
     { show: can(user, "orders") && badges.orders > 0, href: "/admin/orders?status=new" },
+    { show: can(user, "orders") && badges.requests > 0, href: "/admin/orders/requests" },
     { show: can(user, "enquiries") && badges.enquiries > 0, href: "/admin/enquiries?status=new" },
   ];
-  const attention = (can(user, "orders") ? badges.orders : 0) + (can(user, "enquiries") ? badges.enquiries : 0);
+  const attention = (can(user, "orders") ? badges.orders + badges.requests : 0) + (can(user, "enquiries") ? badges.enquiries : 0);
 
   /* Five fit on a phone: the first four, then everything else under More. */
   const phone = main.length + manage.length <= 5 ? main : main.slice(0, 4);
@@ -230,7 +241,7 @@ export function Shell({ user, badges: initial, collapsed: startCollapsed, childr
         >
           <PanelLeft size={18} />
         </button>
-        <Link href="/admin" className="flex min-h-10 min-w-0 items-center gap-2.5" aria-label="Sangam Designs admin">
+        <Link href="/admin" className="flex min-h-10 min-w-0 items-center gap-2.5 md:shrink-0" aria-label="Sangam Designs admin">
           <span className="relative size-9 shrink-0 overflow-hidden rounded-full bg-white ring-1 ring-line">
             <Image src="/brand/logo.jpg" alt="" fill sizes="72px" className="object-cover" preload />
           </span>
@@ -239,15 +250,15 @@ export function Shell({ user, badges: initial, collapsed: startCollapsed, childr
             <span className="mt-1 block text-[11px] tracking-[0.08em] text-muted">Shop admin</span>
           </span>
         </Link>
-        <button type="button" onClick={() => setSearching(true)} className="mx-auto hidden h-10 w-full max-w-md items-center gap-2 rounded-xl border border-line bg-band px-3 text-[13px] text-muted transition-colors hover:border-accent md:flex">
-          <Search size={15} /> <span className="flex-1 text-left">Search orders, products, customers…</span>
+        <button type="button" onClick={() => setSearching(true)} className="mx-auto hidden h-10 w-full max-w-md min-w-0 items-center gap-2 rounded-xl border border-line bg-band px-3 text-[13px] text-muted transition-colors hover:border-accent md:flex">
+          <Search size={15} /> <span className="min-w-0 flex-1 truncate text-left">Search orders, products, customers…</span>
           <kbd className="rounded border border-line bg-card px-1.5 font-sans text-[11px]">⌘K</kbd>
         </button>
         <span className="flex-1 md:hidden" />
         <button type="button" onClick={() => setSearching(true)} aria-label="Search" className={cn(buttonClass("ghost", "icon"), "md:hidden!")}>
           <Search size={19} />
         </button>
-        <Link href={waiting.find((w) => w.show)?.href ?? "/admin"} aria-label={attention ? `${attention} new orders and enquiries` : "Nothing new"} className={cn(buttonClass("ghost", "icon"), "relative")}>
+        <Link href={waiting.find((w) => w.show)?.href ?? "/admin"} aria-label={attention ? `${attention} new orders, requests and enquiries` : "Nothing new"} className={cn(buttonClass("ghost", "icon"), "relative")}>
           <Bell size={19} />
           <Count n={attention} className="absolute -top-0.5 -right-0.5" />
         </Link>

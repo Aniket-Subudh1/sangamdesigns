@@ -28,4 +28,6 @@ export const site: SiteContent = {
   bankDetails: "",
   paymentNote: "We'll message you to confirm the order and arrange payment.",
   shippingNote: "We'll confirm the shipping cost with you before dispatch.",
+  returnDays: 7,
+  returnNote: "",
 };

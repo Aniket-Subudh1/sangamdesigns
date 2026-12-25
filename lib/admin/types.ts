@@ -57,14 +57,19 @@ export const ORDER_FLOW: OrderStatus[] = ["new", "confirmed", "packed", "shipped
 export const OPEN_STATUSES: OrderStatus[] = ["new", "confirmed", "packed", "shipped"];
 /** Items can still be changed. */
 export const EDITABLE_STATUSES: OrderStatus[] = ["new", "confirmed", "packed"];
+/** Pieces of an order line that haven't come back. */
+export const keptQty = (item: { qty: number; returned?: number }) => item.qty - (item.returned ?? 0);
+
+/** The parcel has left, so pieces can come back. */
+export const RETURNABLE_STATUSES: OrderStatus[] = ["shipped", "delivered"];
 /** Orders that don't count as sales. */
 export const VOID_STATUSES: OrderStatus[] = ["cancelled", "returned"];
 
-/** Where an order can go from each status. */
+/** Where an order can go from each status. "Returned" isn't here: an order gets there when all its pieces come back. */
 export function nextStatuses(status: OrderStatus): OrderStatus[] {
   if (status === "cancelled" || status === "returned") return ["confirmed"];
   const others = ORDER_FLOW.filter((s) => s !== status);
-  return status === "shipped" || status === "delivered" ? [...others, "returned"] : [...others, "cancelled"];
+  return RETURNABLE_STATUSES.includes(status) ? others : [...others, "cancelled"];
 }
 
 export type PaymentState = "unpaid" | "partial" | "paid";
@@ -82,6 +87,54 @@ export const PAYMENT_METHODS = [
   { key: "other", label: "Other" },
 ] as const;
 export type PaymentMethod = (typeof PAYMENT_METHODS)[number]["key"];
+
+/** Store credit moves value between orders. It isn't cash: nobody picks it by hand, and money reports leave it out. */
+export const CREDIT = "credit";
+export type PaidBy = PaymentMethod | typeof CREDIT;
+export const paidByLabel = (method: PaidBy) => (method === CREDIT ? "Store credit" : labelOf(PAYMENT_METHODS, method));
+
+/* ---------- Cancellations and returns ---------- */
+
+export type RequestKind = "cancel" | "return";
+
+export const REQUEST_STATUSES = [
+  { key: "new", label: "To answer", tone: "info" },
+  { key: "approved", label: "Waiting for parcel", tone: "warning" },
+  { key: "refund", label: "Refund to send", tone: "warning" },
+  { key: "done", label: "Done", tone: "success" },
+  { key: "declined", label: "Declined", tone: "neutral" },
+  { key: "withdrawn", label: "Withdrawn", tone: "neutral" },
+] as const;
+export type RequestStatus = (typeof REQUEST_STATUSES)[number]["key"];
+export const OPEN_REQUESTS: RequestStatus[] = ["new", "approved", "refund"];
+
+export const CANCEL_REASONS = [
+  { key: "mistake", label: "Ordered by mistake" },
+  { key: "changed", label: "Changed my mind" },
+  { key: "slow", label: "It's taking too long" },
+  { key: "other", label: "Another reason" },
+] as const;
+/** What customers can return a piece for. */
+export const RETURN_REASONS = [
+  { key: "damaged", label: "Arrived damaged" },
+  { key: "faulty", label: "Has a fault" },
+  { key: "wrong", label: "Wrong piece sent" },
+] as const;
+/** The team can take a piece back for any reason. */
+export const TEAM_RETURN_REASONS = [...RETURN_REASONS, { key: "undelivered", label: "Came back undelivered" }, { key: "other", label: "Another reason" }] as const;
+export type RequestReason = (typeof CANCEL_REASONS)[number]["key"] | (typeof TEAM_RETURN_REASONS)[number]["key"];
+export const reasonLabel = (kind: RequestKind, reason: string) => labelOf(kind === "cancel" ? CANCEL_REASONS : TEAM_RETURN_REASONS, reason);
+
+/** What the customer would like back. */
+export const WANTS = [
+  { key: "refund", label: "Money back" },
+  { key: "exchange", label: "Another piece" },
+  { key: "credit", label: "Store credit" },
+] as const;
+export type Wants = (typeof WANTS)[number]["key"];
+
+/** Photos a customer can add to one return. */
+export const MAX_REQUEST_PHOTOS = 4;
 
 export const ENQUIRY_STATUSES = [
   { key: "new", label: "New", tone: "info" },

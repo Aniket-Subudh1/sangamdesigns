@@ -1,4 +1,4 @@
-import { Banknote, ChartNoAxesColumn, CircleCheck, Globe, type LucideIcon, MessageCircle, Package, PackagePlus, Plus, Receipt, ShoppingBag, TriangleAlert, Wallet } from "lucide-react";
+import { Banknote, ChartNoAxesColumn, CircleCheck, Globe, type LucideIcon, MessageCircle, Package, PackagePlus, Plus, Receipt, ShoppingBag, TriangleAlert, Undo2, Wallet } from "lucide-react";
 import Link from "next/link";
 import { type Ring, Rings, TimeChart } from "@/components/admin/charts";
 import { Greeting } from "@/components/admin/Greeting";
@@ -28,6 +28,8 @@ export default async function OverviewPage() {
 
   const todo = [
     { n: work.status.new, text: (n: number) => `${plural(n, "new order")} to confirm`, href: "/admin/orders?status=new", icon: ShoppingBag },
+    { n: work.toAnswer, text: (n: number) => `${plural(n, "cancellation or return", "cancellations or returns")} to answer`, href: "/admin/orders/requests?status=new", icon: Undo2 },
+    { n: work.refunds, text: (n: number) => `${plural(n, "refund")} to send`, href: "/admin/orders/requests?status=refund", icon: Banknote },
     { n: work.status.confirmed, text: (n: number) => `${plural(n, "order")} to pack`, href: "/admin/orders?status=confirmed", icon: Package },
     { n: work.status.packed, text: (n: number) => `${plural(n, "order")} to ship`, href: "/admin/orders?status=packed", icon: Package },
     { n: work.shippedLong, text: (n: number) => `${plural(n, "order")} shipped over a week ago: check delivery`, href: "/admin/orders?status=shipped", icon: TriangleAlert },
@@ -37,7 +39,7 @@ export default async function OverviewPage() {
     { n: work.noPhoto, text: (n: number) => `${plural(n, "product")} without a photo`, href: "/admin/products", icon: Package },
   ].filter((t) => t.n > 0);
 
-  const percent = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : null);
+  const percent = (part: number, whole: number) => (whole > 0 ? Math.min(100, (part / whole) * 100) : null);
   const rings: Ring[] = [
     ...(seesOrders
       ? ([

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AreaTabs, Pager, SelectFilter } from "@/components/admin/Filters";
 import { MONEY_TABS, PeriodFilter } from "@/components/admin/PeriodFilter";
 import { Card, Empty, Page, PageHead } from "@/components/admin/ui";
-import { can, labelOf, PAYMENT_METHODS } from "@/lib/admin/types";
+import { can, CREDIT, paidByLabel, PAYMENT_METHODS } from "@/lib/admin/types";
 import { addDays, formatDate, istStart } from "@/lib/dates";
 import { formatPrice } from "@/lib/format";
 import { requireUser } from "@/lib/server/auth";
@@ -26,8 +26,9 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/m
   const period = readPeriod(params);
   const method = PAYMENT_METHODS.find((m) => m.key === param(params.method))?.key;
   const { orders } = await collections();
-  const match = { "payments.at": { $gte: istStart(period.from), $lt: istStart(addDays(period.to, 1)) }, ...(method && { "payments.method": method }) };
-  const pipeline = [{ $match: match }, { $unwind: "$payments" }, { $match: match }];
+  const inPeriod = { "payments.at": { $gte: istStart(period.from), $lt: istStart(addDays(period.to, 1)) } };
+  /* Store credit isn't money, so it's left out here as in the reports. */
+  const pipeline = [{ $match: inPeriod }, { $unwind: "$payments" }, { $match: { ...inPeriod, "payments.method": method ?? { $ne: CREDIT } } }];
   const adding = orders.aggregate<{ n: number; amount: number }>([...pipeline, { $group: { _id: null, n: { $sum: 1 }, amount: { $sum: "$payments.amount" } } }]).next();
   const { rows, total, page, pages } = await readPage(
     params.page,
@@ -67,7 +68,7 @@ export default async function PaymentsPage({ searchParams }: PageProps<"/admin/m
                     <span className="block truncate text-sm font-medium">{name}</span>
                   )}
                   <p className="m-0 truncate text-xs text-muted">
-                    {number} · {labelOf(PAYMENT_METHODS, p.method)}
+                    {number} · {paidByLabel(p.method)}
                     {p.reference ? ` · ${p.reference}` : ""}
                   </p>
                 </div>

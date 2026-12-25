@@ -8,6 +8,7 @@ import { can, CHANNELS, EXPENSE_CATEGORIES, labelOf } from "@/lib/admin/types";
 import { formatDay, formatMonth } from "@/lib/dates";
 import { formatPrice } from "@/lib/format";
 import { requireUser } from "@/lib/server/auth";
+import { unusedCredit } from "@/lib/server/credits";
 import { periodBefore, PERIODS, readPeriod } from "@/lib/server/periods";
 import { categoryOptions } from "@/lib/server/lists";
 import { cashSeries, expensesIn, moneyIn, salesByDay, salesIn, salesReport, summarise, within } from "@/lib/server/reports";
@@ -20,7 +21,7 @@ export default async function MoneyPage({ searchParams }: PageProps<"/admin/mone
   const user = await requireUser("money");
   const period = readPeriod(await searchParams);
   const earlier = periodBefore(period);
-  const [rows, categories, received, receivedBefore, spent, spentBefore, cash] = await Promise.all([
+  const [rows, categories, received, receivedBefore, spent, spentBefore, cash, credit] = await Promise.all([
     /* The earlier period ends the day before this one starts, so both are read together. */
     salesIn({ from: earlier.from, to: period.to }),
     categoryOptions(),
@@ -29,6 +30,7 @@ export default async function MoneyPage({ searchParams }: PageProps<"/admin/mone
     expensesIn(period),
     expensesIn(earlier),
     cashSeries(period),
+    unusedCredit(),
   ]);
   const sold = within(rows, period);
   const report = salesReport(sold, new Map(categories.map((c) => [c.key, c.label])));
@@ -112,6 +114,16 @@ export default async function MoneyPage({ searchParams }: PageProps<"/admin/mone
               {margin.withoutCost ? <p className="m-0 mt-2 text-xs text-muted">{plural(margin.withoutCost, "piece")} sold without a cost filled in, so not counted here.</p> : null}
             </div>
           </Card>
+          {credit.amount ? (
+            <Card>
+              <CardHead title="Store credit not spent yet" detail="Given for returns, and still owed to customers. Not part of money received." />
+              <div className="px-4 pb-5 sm:px-5">
+                <Line label={plural(credit.codes, "code")} strong>
+                  {formatPrice(credit.amount)}
+                </Line>
+              </div>
+            </Card>
+          ) : null}
         </div>
       </div>
     </Page>

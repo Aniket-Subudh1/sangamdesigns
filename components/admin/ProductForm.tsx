@@ -130,7 +130,7 @@ export function ProductForm({ initial, choices, showCost, canStock, saved }: { i
                     ) : null}
                     {saved?.costLines?.length ? (
                       <details className="text-[13px]">
-                        <summary className="cursor-pointer text-accent">Cost sheet from the notebook</summary>
+                        <summary className="-my-2 w-fit cursor-pointer py-2.5 text-accent">Cost sheet from the notebook</summary>
                         <div className="mt-2 grid gap-1">
                           {saved.costLines.map((l) => (
                             <Line key={l.label} label={readable(l.label)}>

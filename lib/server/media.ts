@@ -17,6 +17,21 @@ function videoType(bytes: Buffer) {
   return null;
 }
 
+/** Reads the real file contents and re-encodes them as WebP, which also drops where the photo was taken. */
+export async function toPhoto(input: Buffer, maxEdge = MAX_EDGE) {
+  if (!input.length) throw new UserError("That file is empty.");
+  try {
+    const { data, info } = await sharp(input, { limitInputPixels: 60_000_000 })
+      .rotate()
+      .resize({ width: maxEdge, height: maxEdge, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer({ resolveWithObject: true });
+    return { type: "image/webp", bytes: data, width: info.width, height: info.height };
+  } catch {
+    throw new UserError("That file isn't a photo we can read. Try a JPG or PNG.");
+  }
+}
+
 /**
  * Checks the real file contents, re-encodes photos to WebP, and stores the result.
  * Call `finish` once the person has their answer: it makes the smaller sizes.
@@ -31,16 +46,7 @@ export async function saveUpload(input: Buffer, name: string, kind: "image" | "v
     if (!type) throw new UserError("Please upload an MP4 or WebM video.");
     file = { type, bytes: input, width: 0, height: 0 };
   } else {
-    try {
-      const { data, info } = await sharp(input, { limitInputPixels: 60_000_000 })
-        .rotate()
-        .resize({ width: MAX_EDGE, height: MAX_EDGE, fit: "inside", withoutEnlargement: true })
-        .webp({ quality: 82 })
-        .toBuffer({ resolveWithObject: true });
-      file = { type: "image/webp", bytes: data, width: info.width, height: info.height };
-    } catch {
-      throw new UserError("That file isn't a photo we can read. Try a JPG or PNG.");
-    }
+    file = await toPhoto(input);
   }
 
   const id = newId();

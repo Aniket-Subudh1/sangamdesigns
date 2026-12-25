@@ -34,15 +34,24 @@ export function Dialog({
   const touched = useRef(false);
   const pressedOutside = useRef(false);
   const [asking, setAsking] = useState(false);
+  const before = useRef<Element | null>(null);
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
       touched.current = false;
+      before.current = document.activeElement;
       dialog.showModal();
     }
     if (!open && dialog.open) dialog.close();
   }, [open]);
+  /* The browser gives focus back when a dialog closes, but not when it's taken off the page while open. */
+  useEffect(
+    () => () => {
+      if (before.current instanceof HTMLElement && document.activeElement === document.body) before.current.focus({ preventScroll: true });
+    },
+    [],
+  );
 
   const leave = () => {
     if (touched.current) return setAsking(true);

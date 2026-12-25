@@ -5,6 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import type { RequestDoc } from "@/lib/server/docs";
 
 process.env.MONGODB_URI = process.env.TEST_MONGODB_URI ?? "mongodb://127.0.0.1:27117/?replicaSet=rs0";
 process.env.MONGODB_DB = `sangamdesigns_test_speed_${process.pid}`;
@@ -89,6 +90,8 @@ test("the overview shows the same figures as asking for each one", async () => {
   const status = (key: string) => orders.filter((o) => o.status === key).length;
   const owed = await c.orders.find({ ...live, balance: { $gt: 0 } }).toArray();
   const now = Date.now();
+  /* Only the ones waiting for us count: not a parcel on its way, or anything finished. */
+  await c.requests.insertMany((["new", "new", "new", "approved", "refund", "refund", "done", "declined"] as const).map((status, i) => ({ _id: `request-${i}`, orderId: `order-${i}`, status, open: i < 6 }) as RequestDoc));
   const month = await c.orders.find({ ...live, placedAt: { $gte: new Date(now - 30 * 86_400_000) } }).toArray();
   const work = await workOverview(owner);
   const expected = {
@@ -96,6 +99,8 @@ test("the overview shows the same figures as asking for each one", async () => {
     toProcess: status("new") + status("confirmed") + status("packed"),
     owed: { amount: sum(owed, "balance"), orders: owed.length },
     month: { total: sum(month, "total"), paid: sum(month, "paid"), orders: month.length, delivered: month.filter((o) => o.status === "delivered").length },
+    toAnswer: 3,
+    refunds: 2,
     newEnquiries: 4,
     inShop: await c.products.countDocuments(shop),
     low: await c.products.countDocuments(LOW_STOCK),
@@ -110,7 +115,7 @@ test("the overview shows the same figures as asking for each one", async () => {
   assert.deepEqual(recent.map((o) => o._id), [...orders].sort((a, b) => b.placedAt.getTime() - a.placedAt.getTime() || (a._id < b._id ? 1 : -1)).slice(0, 6).map((o) => o._id));
 
   const packer = await workOverview({ ...owner, role: "staff", permissions: ["enquiries"] });
-  assert.deepEqual([packer.recent, packer.owed, packer.month.total, packer.low, packer.unpriced, packer.shippedLong], [[], { amount: 0, orders: 0 }, 0, 0, 0, 0], "staff only get figures for their areas");
+  assert.deepEqual([packer.recent, packer.owed, packer.month.total, packer.low, packer.unpriced, packer.shippedLong, packer.toAnswer, packer.refunds], [[], { amount: 0, orders: 0 }, 0, 0, 0, 0, 0, 0], "staff only get figures for their areas");
 });
 
 test("sales split from one reading match sales read period by period", async () => {

@@ -101,6 +101,10 @@ export type SiteContent = {
   bankDetails: string;
   paymentNote: string;
   shippingNote: string;
+  /** Days after delivery a customer can ask for a return. 0 = no returns on the website. */
+  returnDays: number;
+  /** Anything to add to the cancellations and returns page. */
+  returnNote: string;
 };
 
 export type HomeSection =

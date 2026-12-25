@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { labelOf, PAYMENT_METHODS, VOID_STATUSES } from "@/lib/admin/types";
+import { CREDIT, paidByLabel, VOID_STATUSES } from "@/lib/admin/types";
 import { formatDate } from "@/lib/dates";
 import { formatPrice } from "@/lib/format";
 import { requireUser } from "@/lib/server/auth";
@@ -30,18 +30,18 @@ export default async function InvoicePage({ params }: PageProps<"/admin/orders/[
   return (
     <>
       <header className="flex items-start justify-between gap-6 border-b border-line pb-6">
-        <div className="flex items-start gap-4">
+        <div className="flex min-w-0 items-start gap-4">
           <span className="relative size-16 shrink-0 overflow-hidden rounded-full ring-1 ring-line">
             <Image src="/brand/logo.jpg" alt="" fill sizes="128px" className="object-cover" preload />
           </span>
-          <div>
+          <div className="min-w-0 wrap-anywhere">
             <p className="m-0 text-base font-semibold">{business.legalName}</p>
             <p className="m-0 whitespace-pre-line text-steel">{business.address}</p>
             <p className="m-0 text-steel">{[site.phone, site.email].filter(Boolean).join(" · ")}</p>
             {business.gstin ? <p className="m-0 text-steel">GSTIN: {business.gstin}</p> : null}
           </div>
         </div>
-        <div className="text-right">
+        <div className="shrink-0 text-right">
           <h1 className="m-0 text-xl font-semibold">Invoice</h1>
           <p className="m-0 text-steel">{order.number}</p>
           <p className="m-0 text-steel">{formatDate(order.placedAt)}</p>
@@ -68,7 +68,7 @@ export default async function InvoicePage({ params }: PageProps<"/admin/orders/[
             <tr key={i.id} className="break-inside-avoid">
               <td>
                 {i.name}
-                <span className="block text-xs text-muted">{i.sku}</span>
+                <span className="block text-xs text-muted">{i.sku}{i.returned ? ` · ${i.returned} returned` : ""}</span>
               </td>
               <td className="text-right">{formatPrice(i.price)}</td>
               <td className="text-right">{i.qty}</td>
@@ -91,6 +91,11 @@ export default async function InvoicePage({ params }: PageProps<"/admin/orders/[
             <span className="text-steel">Shipping</span> {formatPrice(order.shipping)}
           </p>
         ) : null}
+        {order.returnedValue ? (
+          <p>
+            <span className="text-steel">Returned</span> −{formatPrice(order.returnedValue)}
+          </p>
+        ) : null}
         <p className="border-t border-ink/40 pt-2 text-base font-semibold">
           <span>Total</span> {formatPrice(order.total)}
         </p>
@@ -109,7 +114,7 @@ export default async function InvoicePage({ params }: PageProps<"/admin/orders/[
             <p className={head}>Payments</p>
             {order.payments.map((p) => (
               <p key={p.id} className="m-0">
-                {formatDate(p.at)} · {labelOf(PAYMENT_METHODS, p.method)} · {p.amount < 0 ? "−" : ""}
+                {formatDate(p.at)} · {p.amount < 0 ? (p.method === CREDIT ? "Moved to store credit" : `Refund, ${paidByLabel(p.method)}`) : paidByLabel(p.method)} · {p.amount < 0 ? "−" : ""}
                 {formatPrice(Math.abs(p.amount))}
               </p>
             ))}

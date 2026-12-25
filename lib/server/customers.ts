@@ -54,7 +54,7 @@ export async function customerStats(ids?: string[]) {
   const rows = await orders
     .aggregate<{ _id: string } & CustomerStats>([
       { $match: { customerId: ids ? { $in: ids } : { $ne: null }, status: { $nin: VOID_STATUSES } } },
-      { $group: { _id: "$customerId", orders: { $sum: 1 }, spent: { $sum: "$total" }, balance: { $sum: "$balance" }, lastOrderAt: { $max: "$placedAt" } } },
+      { $group: { _id: "$customerId", orders: { $sum: 1 }, spent: { $sum: "$total" }, balance: { $sum: { $max: ["$balance", 0] } }, lastOrderAt: { $max: "$placedAt" } } },
     ])
     .toArray();
   return new Map(rows.map(({ _id, ...stats }) => [_id, stats]));
